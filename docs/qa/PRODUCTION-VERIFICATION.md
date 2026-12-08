@@ -18,3 +18,10 @@ Production: https://veydara-app.vercel.app · Source: https://github.com/rishu44
 Compare the production domain's deployment SHA with the intended release SHA, not merely the newest GitHub commit. Retain the baseline deployment for rollback. Use the separate read-only browser configuration (`pnpm exec playwright test -c playwright.live.config.ts`) and never enable guest Proof Center coverage against a revision before the privacy fix. Fixture suites use `pnpm e2e`; their results do not prove live upstream behavior.
 
 First corrected release: `f966f09a08ecb84defcd66dca7b0e913f6719e35`, `dpl_AN35JMzyhdJtaGaxoyx28NY5G6HQ` Ready, [pre-merge CI](https://github.com/rishu4436/veydara/actions/runs/48027709063). Signed-out proof API: no private intents, Postgres store, no hosted curated fork records returned. Exact NVDAc CMC quote and 199 closed hourly candles still reported `cmc-pro`. Live judge journey passed after replacing an immediate URL assertion with a Playwright wait.
+
+## Final deployed result
+
+- Vercel production alias returned Ready on commit `178f89ff19e80de0593a2cd5d7e3147917ad73fd` / deployment `dpl_2gpUiXcAJHBP3BhNYwEPP4ua4YSU`.
+- Final guest journey: Discover → exact NVDAc Passport → distinct sources → Guided/Pro → stress below threshold and change debt to cross above → Strategies entry point → public CMC Proof Center. No wallet, account, API key entry or transaction.
+- Final NVDAc API response: authenticated `cmc-pro` exact quote $133.5472364603914 observed 09:25:00 UTC, real RWA aggregate and Aave status present, 199 hourly closed candles sourced from CMC Pro. Final Aave block 67657875, oracle 8 decimals, raw 13400604839, factor 7,000 bps. These are recorded observations and not a current quote.
+- Signed-out proof history: zero private intents, Postgres storage advertised; zero hosted curated fork records returned. The warmed public credit ledger returned 15 rows and listed the seven authenticated runtime endpoints. The verified fork artifacts in fixture tests are not hosted fork execution.

@@ -75,11 +75,12 @@ test("public route smoke, refresh, history and eight viewport widths", async ({ 
     }
   }
   await page.goto("/");
-  await page.goto("/discover");
+  await page.getByRole("link", { name: "Discover", exact: true }).first().click();
+  await expect(page).toHaveURL(url => url.pathname === "/discover");
   await page.goBack();
-  expect(new URL(page.url()).pathname).toBe("/");
+  await expect(page).toHaveURL(url => url.pathname === "/");
   await page.goForward();
-  expect(new URL(page.url()).pathname).toBe("/discover");
+  await expect(page).toHaveURL(url => url.pathname === "/discover");
   expect((await page.reload({ waitUntil: "domcontentloaded" }))?.status()).toBe(200);
   expect(errors).toEqual([]);
 });
