@@ -11,7 +11,7 @@ const Q = z.object({
 });
 
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "portfolio", 12);
+  const limited = await rateLimit(req, "portfolio", 12);
   if (limited) return limited;
   const url = new URL(req.url);
   const parsed = Q.safeParse(Object.fromEntries(url.searchParams));

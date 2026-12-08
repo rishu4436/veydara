@@ -6,11 +6,13 @@ const contract = "0xb20000000000000000000078ee7ce2fe4908108c";
 const passport = `/asset/base/${contract}`;
 const widths = [[320, 568], [360, 800], [390, 844], [412, 915], [768, 1024], [1280, 720], [1440, 900], [1920, 1080]] as const;
 const baseRoutes = ["/", "/account", "/alpha", passport, "/discover", "/fork", "/futures", "/guardian", "/kamino", "/positions", "/strategies"];
-const evidence = process.env.VEYDARA_QA_SCREENSHOTS;
+const evidenceRoot = process.env.VEYDARA_QA_SCREENSHOTS;
 
-test("read-only live judge journey checks exact market data and a no-wallet simulation", async ({ page }) => {
+test("read-only live judge journey checks exact market data and a no-wallet simulation", async ({ page }, info) => {
+  const evidence = evidenceRoot && (info.project.name ? join(evidenceRoot, info.project.name) : evidenceRoot);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.name));
+  if (!info.project.name.includes("emulated")) await page.setViewportSize({ width: 1440, height: 900 });
   const response = await page.goto("/", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
   await page.getByRole("link", { name: "Discover", exact: true }).first().click();
@@ -51,7 +53,8 @@ test("read-only live judge journey checks exact market data and a no-wallet simu
   expect(errors).toEqual([]);
 });
 
-test("public route smoke, refresh, history and eight viewport widths", async ({ page }) => {
+test("public route smoke, refresh, history and eight viewport widths", async ({ page }, info) => {
+  const evidence = evidenceRoot && (info.project.name ? join(evidenceRoot, info.project.name) : evidenceRoot);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.name));
   const routes = process.env.VEYDARA_QA_INCLUDE_PROOF === "1" ? [...baseRoutes, "/proof"] : baseRoutes;
@@ -75,11 +78,12 @@ test("public route smoke, refresh, history and eight viewport widths", async ({ 
     }
   }
   await page.goto("/");
-  await page.goto("/discover");
+  await page.getByRole("link", { name: "Discover", exact: true }).first().click();
+  await expect(page).toHaveURL(url => url.pathname === "/discover");
   await page.goBack();
-  expect(new URL(page.url()).pathname).toBe("/");
+  await expect(page).toHaveURL(url => url.pathname === "/");
   await page.goForward();
-  expect(new URL(page.url()).pathname).toBe("/discover");
+  await expect(page).toHaveURL(url => url.pathname === "/discover");
   expect((await page.reload({ waitUntil: "domcontentloaded" }))?.status()).toBe(200);
   expect(errors).toEqual([]);
 });

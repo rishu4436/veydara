@@ -14,7 +14,7 @@ export interface IssuerGraph {
 
 /** Issuer graph for one underlying from CMC RWA quotes (key required). */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "issuers", 12);
+  const limited = await rateLimit(req, "issuers", 12);
   if (limited) return limited;
   const p = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "symbol (underlying ticker) required" } }, { status: 400 });

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** Server-issued, single-use SIWE nonce (5-minute expiry). */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "auth-nonce", 20);
+  const limited = await rateLimit(req, "auth-nonce", 20);
   if (limited) return limited;
   try {
     const origin = new URL(expectedOrigin(req));

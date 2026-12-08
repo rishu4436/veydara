@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { linkWallet, signIn, SiweError, verifySiwe } from "@veydara/auth";
 import { contractVerifier, currentSession, expectedOrigin, requireAuth, setSessionCookies, strictSameOrigin } from "@/lib/server/auth";
@@ -10,11 +11,13 @@ const Body = z.object({ message: z.string().min(1).max(2000), signature: z.strin
 
 /** Verify a SIWE signature. link=false → sign in (new session, rotates any old one); link=true → add this wallet to the signed-in account (CSRF required). */
 export async function POST(req: Request) {
-  const limited = rateLimit(req, "auth-verify", 15);
+  const limited = await rateLimit(req, "auth-verify", 15);
   if (limited) return limited;
   const so = strictSameOrigin(req);
   if (so) return so;
-  const body = Body.safeParse(await req.json().catch(() => null));
+  const parsedBody = await readBoundedJson(req, 64 * 1024);
+  if ("error" in parsedBody) return parsedBody.error;
+  const body = Body.safeParse(parsedBody.data);
   if (!body.success) return json({ error: { code: "BAD_REQUEST", message: "message and signature are required" } }, { status: 400 });
   try {
     const st = store();

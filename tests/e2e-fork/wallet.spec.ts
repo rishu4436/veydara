@@ -23,6 +23,8 @@ async function runPreset(page: Page, preset: RegExp) {
 }
 
 test("user wallet signs the verified pipeline on the local fork", async ({ page }) => {
+  // The reserve selector must use the pinned fork, not the independent live market endpoint.
+  await page.route("**/api/aave/market", route => route.fulfill({ status: 503, body: "{}" }));
   const w = await installMockWallet(page, { count: 1 });
   await page.goto("/account");
   await page.getByRole("button", { name: /Browser wallet · Base/ }).click();

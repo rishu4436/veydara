@@ -8,11 +8,15 @@ import { inspectFork } from "@veydara/execution";
 import { isFixtureMode } from "./dataset";
 
 async function probe(fn: () => Promise<unknown>): Promise<{ ok: boolean; detail: string }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const v = await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6000))]);
+    const v = await Promise.race([fn(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), 6000); })]);
     return { ok: true, detail: String(v) };
-  } catch (e) {
-    return { ok: false, detail: (e as Error).message.slice(0, 120) };
+  } catch {
+    // RPC diagnostics can contain configured provider URLs or request details.
+    return { ok: false, detail: "Provider did not return a valid response." };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -22,20 +26,21 @@ async function probe(fn: () => Promise<unknown>): Promise<{ ok: boolean; detail:
  */
 export async function resolveCapabilities(): Promise<Capability[]> {
   const env = serverEnv();
-  const [baseProbe, solProbe] = await Promise.all([
+  const g = cmc();
+  // Overlap the independent RPC checks with the CMC health checks, but keep
+  // key validation before the plan-dependent request on the same provider.
+  const [baseProbe, solProbe, plan] = await Promise.all([
     probe(() => makeBaseClient(env.BASE_RPC_URL).getBlockNumber()),
     probe(() => solanaRpc(env.SOLANA_RPC_URL)("getSlot", [])),
+    (async () => {
+      if (!g.hasKey) return null;
+      const ki = await g.request("keyInfo", {}, { feature: "capabilities.plan" });
+      if (!ki.ok) return null;
+      await g.request("rwaMap", {}, { feature: "capabilities.access-probe" });
+      return { limit: ki.data.data.plan.credit_limit_monthly, rpm: ki.data.data.plan.rate_limit_minute, used: ki.data.data.usage?.current_month?.credits_used };
+    })(),
   ]);
-  const g = cmc();
   const now = new Date().toISOString();
-  // With a key: one 0-credit plan probe (/v1/key/info) and one 0-credit access probe (/v5/real-world-assets/map, documented as free).
-  // Both are cached by the gateway; a 402/1004 here suspends pro mode and switches keyless endpoints to the public API.
-  let plan: { limit?: number | null; rpm?: number | null; used?: number | null; notice?: string | null } | null = null;
-  if (g.hasKey) {
-    const ki = await g.request("keyInfo", {}, { feature: "capabilities.plan" });
-    if (ki.ok) plan = { limit: ki.data.data.plan.credit_limit_monthly, rpm: ki.data.data.plan.rate_limit_minute, used: ki.data.data.usage?.current_month?.credits_used, notice: (ki.data.status as { notice?: string | null }).notice ?? null };
-    await g.request("rwaMap", {}, { feature: "capabilities.access-probe" });
-  }
   const ps = g.proStatus;
   const ledger = g.ledger.list(2000);
   const lastOk = (path: string) => ledger.find((e) => e.endpoint === path && e.outcome === "miss" && !e.errorCode);
@@ -60,7 +65,7 @@ export async function resolveCapabilities(): Promise<Capability[]> {
   };
 
   const planCap: Capability = g.hasKey
-    ? { id: "cmc.plan", label: "CMC API key / plan", pillar: "discover", status: ps.usable ? "live-verified" : "unavailable", evidence: plan ? `monthly credit limit ${plan.limit ?? "?"}, ${plan.rpm ?? "?"} req/min, ${plan.used ?? 0} used this month` : undefined, reason: ps.usable ? "Key accepted by CMC." : `Key present but CMC rejects data calls: HTTP ${ps.httpStatus} / error ${ps.cmcErrorCode} — "${ps.suspendedReason}". ${plan?.notice ?? ""}`.trim(), unlock: ps.usable ? undefined : "Renew or activate the subscription for this CMC key.", checkedAt: now }
+    ? { id: "cmc.plan", label: "CMC API key / plan", pillar: "discover", status: ps.usable ? "live-verified" : "unavailable", evidence: plan ? `monthly credit limit ${plan.limit ?? "?"}, ${plan.rpm ?? "?"} req/min, ${plan.used ?? 0} used this month` : undefined, reason: ps.usable ? "Key accepted by CMC." : `Key present but CMC rejects data calls: HTTP ${ps.httpStatus} / error ${ps.cmcErrorCode} — "${ps.suspendedReason}"`, unlock: ps.usable ? undefined : "Renew or activate the subscription for this CMC key.", checkedAt: now }
     : { id: "cmc.plan", label: "CMC API key / plan", pillar: "discover", status: "unavailable", reason: "No CMC_API_KEY configured; keyless public API only.", checkedAt: now };
   const caps: Capability[] = [
     planCap,
@@ -97,7 +102,7 @@ export async function resolveCapabilities(): Promise<Capability[]> {
   const HOSTED = "This is the hosted deployment. The fork (anvil, chain 31337) runs only on your own machine, so fork execution and wallet signing on the fork are unavailable here.";
   const fork: { ok: true; f: Awaited<ReturnType<typeof inspectFork>> } | { ok: false; code: string; reason: string } = env.VERCEL
     ? { ok: false, code: "FORK_HOSTED", reason: HOSTED }
-    : await inspectFork(env.FORK_RPC_URL).then((f) => ({ ok: true as const, f })).catch((e: Error) => ({ ok: false as const, code: "FORK_UNREACHABLE", reason: (e.message.split("\n")[0] ?? "").slice(0, 140) }));
+    : await inspectFork(env.FORK_RPC_URL).then((f) => ({ ok: true as const, f })).catch(() => ({ ok: false as const, code: "FORK_UNREACHABLE", reason: "The configured local fork did not respond." }));
   caps.push(
     fork.ok
       ? { id: "execute.fork", label: "Fork execution (Aave V4 MAG7: supply, collateral, borrow, repay, withdraw)", pillar: "execute", status: "fork-testnet", evidence: `anvil chain ${fork.f.chainId}, Base forked at ${fork.f.forkBlockNumber} via ${fork.f.upstreamHost}`, reason: "Full pipeline on a LOCAL anvil fork: validate → fresh state → typed route → verifier → simulation → preview → sign (anvil test key, chain 31337) → send → receipt → reconcile → proof record.", checkedAt: now }

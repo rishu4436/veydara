@@ -12,7 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
 const FORK = process.env.E2E_FORK === "1";
 const PORT = Number(process.env.E2E_PORT ?? (FORK ? 3101 : 3100));
 // Fresh JSON store per run (sessions, proofs) so results are deterministic.
-const E2E_DATA_FILE = `/tmp/veydara-e2e-${FORK ? "fork" : "fixture"}/data.json`;
+const E2E_DATA_FILE = `/tmp/veydara-e2e-${FORK ? "fork" : "fixture"}-${PORT}/data.json`;
 if (!process.env.TEST_WORKER_INDEX) rmSync(E2E_DATA_FILE, { force: true });
 const env: Record<string, string> = FORK
   ? { VEYDARA_DATA_FILE: E2E_DATA_FILE, CMC_API_KEY: "" }
@@ -31,7 +31,7 @@ export default defineConfig({
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: `pnpm --filter @veydara/web exec next start -p ${PORT}`,
+    command: `pnpm --filter @veydara/web exec next start -H 127.0.0.1 -p ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/dataset`,
     timeout: 120_000,
     reuseExistingServer: false,

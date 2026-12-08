@@ -33,7 +33,7 @@ Blocked runs (validation, verifier or simulation failure) are also recorded, wit
 ## Funding on the fork
 `fundFromHolder` scans recent `Transfer` logs of the token (through the fork RPC), picks an existing holder with enough balance (EOA preferred; hub/spokes/treasury excluded so protocol accounting is untouched), impersonates it **on the fork only**, and transfers to the anvil account. The donor and tx hash are recorded.
 
-Coinbase tokenized equities are Base **B20** tokens (node-native precompiles; one-byte `0xef` stub). anvil 1.10 executes them on a Base fork, so transfers, approvals and `transferFrom` by the Spoke run natively.
+Coinbase tokenized equities are Base **B20** tokens (node-native precompiles; one-byte `0xef` stub). Use the official Base-specific Anvil v1.5.1 with `FORK_BASE_MODE=1` (not stock Foundry). See the [pinned execution report](qa/FORK-EXECUTION-REPORT.md).
 
 ## Revert drill
 `pnpm record:fork` includes an intentional drill: a borrow the verifier rejects is force-sent with fixed gas so the fork mines a status-0 receipt; the record shows the decoded `HealthFactorBelowThreshold()`. The UI never offers this path.

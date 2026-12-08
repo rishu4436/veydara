@@ -16,7 +16,7 @@ const g = globalThis as unknown as { __borrowers?: { at: number; data: unknown }
  * base-rpc.publicnode.com endpoint (mainnet.base.org rate-limits getLogs).
  */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "aave-borrowers", 6);
+  const limited = await rateLimit(req, "aave-borrowers", 6);
   if (limited) return limited;
   if (isFixtureMode()) return json({ status: "ok", source: "fixture", borrowers: fixtureBorrowers().map((user) => ({ user, lastBorrowBlock: "fixture", txHash: "" })) });
   if (g.__borrowers && Date.now() - g.__borrowers.at < 10 * 60_000) return json(g.__borrowers.data);

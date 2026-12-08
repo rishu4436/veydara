@@ -10,7 +10,7 @@ import {
   type ExecutionRecord, type ForkAccounts, type ForkInfo, type FundingRecord, type Prepared, type Stage, type SubmittedTx, type WalletSigningRequest,
 } from "@veydara/execution";
 import { store } from "./store";
-import { AAVE_V4_BASE_FEEDS, ERC20_ABI, POLICY } from "@veydara/protocols";
+import { AAVE_V4_BASE_FEEDS, ERC20_ABI, POLICY, readAaveV4Market } from "@veydara/protocols";
 import { serverEnv } from "./env";
 import { repoRoot } from "./dataset";
 
@@ -19,7 +19,7 @@ const prepared = (g.__forkPrepared ??= new Map());
 const pendingFunding = (g.__forkFunding ??= new Map());
 
 export type ForkStatus =
-  | { status: "ok"; fork: ForkInfo; accounts: { address: Address; eth: string; balances: Record<string, string> }[] }
+  | { status: "ok"; fork: ForkInfo; accounts: { address: Address; eth: string; balances: Record<string, string> }[]; reserves: { symbol: string; reserveId: number; decimals: number }[] | null }
   | { status: "unavailable"; code: string; reason: string; howTo: string };
 
 const HOWTO = "Start a local fork with `pnpm fork` (anvil, chain 31337, 127.0.0.1:8545). VEYDARA never writes anywhere else.";
@@ -67,13 +67,22 @@ export async function forkStatus(): Promise<ForkStatus> {
   }
   const c = forkClient(env.FORK_RPC_URL);
   const syms = ["NVDAc", "USDC"] as const;
-  const rows = await Promise.all(
+  const blockNumber = BigInt(fork.currentBlock);
+  const accountRows = Promise.all(
     acc.addresses.slice(0, 3).map(async (a) => {
-      const [eth, ...bals] = await Promise.all([c.getBalance({ address: a }), ...syms.map((s) => c.readContract({ address: getAddress(AAVE_V4_BASE_FEEDS[s]!.asset), abi: ERC20_ABI, functionName: "balanceOf", args: [a] }))]);
+      const [eth, ...bals] = await Promise.all([c.getBalance({ address: a, blockNumber }), ...syms.map((s) => c.readContract({ address: getAddress(AAVE_V4_BASE_FEEDS[s]!.asset), abi: ERC20_ABI, functionName: "balanceOf", args: [a], blockNumber }))]);
       return { address: a, eth: formatUnits(eth, 18), balances: Object.fromEntries(syms.map((s, i) => [s, formatUnits(bals[i] as bigint, s === "USDC" ? 6 : 8)])) };
     }),
   );
-  return { status: "ok", fork, accounts: rows };
+  const reserveRead = readAaveV4Market(c, blockNumber)
+    .then((market) => market.reserves.flatMap(({ symbol, reserveId, decimals }) => symbol ? [{ symbol, reserveId, decimals }] : []))
+    .catch(() => null);
+  try {
+    const [rows, reserves] = await Promise.all([accountRows, reserveRead]);
+    return { status: "ok", fork, accounts: rows, reserves };
+  } catch {
+    return { status: "unavailable", code: "FORK_BALANCES_UNAVAILABLE", reason: "Could not read fork account balances at the pinned block. Check that this Anvil build supports Base-native B20 tokens.", howTo: HOWTO };
+  }
 }
 
 export async function fundAccount(account: string, symbol: string, amount: string, ownedWallets: readonly string[] = []): Promise<FundingRecord> {

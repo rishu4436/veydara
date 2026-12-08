@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { DEFAULT_POLICIES } from "@veydara/protocols";
 import { requireAuth } from "@/lib/server/auth";
@@ -26,7 +27,9 @@ export async function PUT(req: Request) {
   try {
     const auth = await requireAuth(req, { csrf: true });
     if ("error" in auth) return auth.error;
-    const b = z.object({ policies: Policies }).safeParse(await req.json().catch(() => null));
+    const parsedBody = await readBoundedJson(req, 64 * 1024);
+    if ("error" in parsedBody) return parsedBody.error;
+    const b = z.object({ policies: Policies }).safeParse(parsedBody.data);
     if (!b.success) return json({ error: { code: "BAD_REQUEST", message: b.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") } }, { status: 400 });
     await store().setPolicies(auth.session.userId, b.data.policies);
     return json({ ok: true, policies: b.data.policies });

@@ -8,7 +8,7 @@ const Q = z.object({ address: z.string().refine((a) => isAddress(a, { strict: fa
 
 /** Solver Arena + Parallel Futures for a Base address. Simulation only. */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "strategy", 12);
+  const limited = await rateLimit(req, "strategy", 12);
   if (limited) return limited;
   const p = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "address must be a Base (EVM) address" } }, { status: 400 });

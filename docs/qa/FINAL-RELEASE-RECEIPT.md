@@ -1,0 +1,2 @@
+# Release gate and rollback
+Starting production 178f89ff19e80de0593a2cd5d7e3147917ad73fd, Vercel dpl_2gpUiXcAJHBP3BhNYwEPP4ua4YSU. Earlier privacy-fixed fallback f966f09. Never roll back to the original Proof Center exposure. Required CI, matching deployed SHA, and signed-out judge smoke precede a release claim. Shared budgets need their additive migration and server-only configuration. No hackathon submission or social post.

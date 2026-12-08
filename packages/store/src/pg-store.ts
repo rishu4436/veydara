@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as s from "./schema";
 import { WalletOwnedElsewhereError, type AlertRow, type LedgerRow, type ProofRow, type SessionRow, type Store, type StoreInfo, type WalletRow } from "./types";
@@ -14,6 +14,20 @@ export class PgStore implements Store {
 
   info(): StoreInfo {
     return { kind: "postgres", durable: true, detail: this.detail };
+  }
+
+  async takeApiBudget(route: string, slot: number, limit: number): Promise<boolean> {
+    const minute = sql<number>`floor(extract(epoch from statement_timestamp()) / 60)::integer`;
+    const rows = await this.db.insert(s.apiBudgets).values({ route, slot, minute, hits: 1 })
+      .onConflictDoUpdate({
+        target: [s.apiBudgets.route, s.apiBudgets.slot],
+        set: {
+          minute,
+          hits: sql`case when ${s.apiBudgets.minute} < ${minute} then 1 else ${s.apiBudgets.hits} + 1 end`,
+        },
+        setWhere: sql`${s.apiBudgets.minute} < ${minute} or (${s.apiBudgets.minute} = ${minute} and ${s.apiBudgets.hits} < ${limit})`,
+      }).returning({ hits: s.apiBudgets.hits });
+    return rows.length === 1;
   }
 
   async createNonce(nonce: string, expiresAt: Date) {

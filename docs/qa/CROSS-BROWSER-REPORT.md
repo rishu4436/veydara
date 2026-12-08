@@ -1,0 +1,2 @@
+# Browser verification
+The opt-in Playwright matrix covers Chromium, Firefox, WebKit, Android Chrome emulation and mobile Safari emulation. The read-only suite checks 12 routes and eight widths. Set VEYDARA_QA_MATRIX=1 and use the separate playwright.live.config.ts; select a project for installed engines. A downloaded browser is not a pass. WebKit locally needs GTK/Graphene platform libraries. Device emulation is not physical Android/iOS.
