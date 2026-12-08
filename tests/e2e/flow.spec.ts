@@ -111,3 +111,11 @@ test("SIWE sign-in, multi-wallet proof, intent engine, Kamino and honest signing
   expect(records.viewer).toBe(session.userId);
   expect(records.intents.some((r: { outcome: string }) => r.outcome === "solved")).toBe(true);
 });
+
+test("Kamino address controls fit the 320px mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/kamino");
+  await expect(page.getByRole("table", { name: "Kamino reserves" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Solana address" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});

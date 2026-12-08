@@ -18,4 +18,6 @@ Baseline: `75480c5130cc4f25e21ebcd50b2b2f1107c2432d`. A fix in the release candi
 | NAV-01 | P1 | Capital Constellation linked ETH/SOL native holdings to contract-only URLs that result in HTTP 400 from asset data. | Keep native nodes, explicitly label them and omit the invalid link; key nodes by chain and address. Contract holdings retain links. |
 | UI-01 | P1 | At 320 px the signed-out homepage extended 44 px past the viewport; at 360 px it extended 4 px. | Make the overview grid and cards shrink within the viewport. The read-only route/browser spec checks eight widths. |
 
+| UI-02 | P2 | On the first corrected production build (`f966f09`), Kamino at 320 px extended 37 px beyond the viewport because its address field set a 320 px minimum before card padding. | Make the field shrink and occupy the row on mobile. Added a 320 px browser regression. |
+
 The remaining dependency findings and excluded deeper security checks are listed in [Security review](SECURITY-REVIEW.md). See [Final QA report](FINAL-QA-REPORT.md) for the executed test results and release limits.
