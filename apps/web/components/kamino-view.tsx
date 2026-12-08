@@ -26,7 +26,7 @@ export function KaminoView() {
           <li className="flex items-center gap-2"><CapabilityBadge status="unavailable" /> Deposit / borrow / repay / withdraw — not built (no Solana fork pipeline)</li>
           <li className="flex items-center gap-2"><CapabilityBadge status="unavailable" /> Solver Arena / Intent Engine on Kamino — Aave V4 only for now</li>
         </ul>
-        {m && <p className="mt-3 text-[11.5px] text-faint">{m.name} · market <span className="font-mono">{m.market}</span> · program <span className="font-mono">{m.programId}</span> · slot {m.slot} · {m.dataset === "fixture" ? "FIXTURE (recorded live read)" : `read ${new Date(m.readAt).toLocaleTimeString()}`} · address source: <a className="text-ice" href={m.source.markets.xStocks.source} target="_blank" rel="noreferrer">Kamino docs</a></p>}
+        {m && <p className="mt-3 text-[11.5px] text-faint">{m.name} · market <span className="break-all font-mono">{m.market}</span> · program <span className="break-all font-mono">{m.programId}</span> · slot {m.slot} · {m.dataset === "fixture" ? "FIXTURE (recorded live read)" : `read ${new Date(m.readAt).toLocaleTimeString()}`} · address source: <a className="text-ice" href={m.source.markets.xStocks.source} target="_blank" rel="noreferrer">Kamino docs</a></p>}
       </Panel>
 
       <Panel title="xStocks Market reserves (Solana)">
@@ -70,7 +70,7 @@ export function KaminoView() {
             {pos.data.positions.obligations.length === 0 && <p className="text-[12.5px] text-muted">No obligations for this wallet on the xStocks market{pos.data.positions.dataset === "fixture" ? " in the fixture dataset" : ""}.</p>}
             {pos.data.positions.obligations.map((o) => (
               <div key={o.obligation} className="rounded-xl border border-line p-4 text-[12.5px]" aria-label={`Kamino obligation ${o.obligation}`}>
-                <p className="text-[11px] text-faint">obligation <span className="font-mono">{o.obligation}</span> · slot {pos.data.positions.slot}</p>
+                <p className="text-[11px] text-faint">obligation <span className="break-all font-mono">{o.obligation}</span> · slot {pos.data.positions.slot}</p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-4">
                   <p>Deposits <span className="num block text-[15px]">${o.totalDepositUsd}</span></p>
                   <p>Borrows <span className="num block text-[15px]">${o.totalBorrowUsd}</span></p>
