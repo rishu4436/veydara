@@ -68,13 +68,21 @@ export async function forkStatus(): Promise<ForkStatus> {
   const c = forkClient(env.FORK_RPC_URL);
   const syms = ["NVDAc", "USDC"] as const;
   const blockNumber = BigInt(fork.currentBlock);
-  const [rows, reserves] = await Promise.all([Promise.all(
+  const accountRows = Promise.all(
     acc.addresses.slice(0, 3).map(async (a) => {
       const [eth, ...bals] = await Promise.all([c.getBalance({ address: a, blockNumber }), ...syms.map((s) => c.readContract({ address: getAddress(AAVE_V4_BASE_FEEDS[s]!.asset), abi: ERC20_ABI, functionName: "balanceOf", args: [a], blockNumber }))]);
       return { address: a, eth: formatUnits(eth, 18), balances: Object.fromEntries(syms.map((s, i) => [s, formatUnits(bals[i] as bigint, s === "USDC" ? 6 : 8)])) };
     }),
-  ), readAaveV4Market(c, blockNumber).then((market) => market.reserves.map(({ symbol, reserveId, decimals }) => ({ symbol, reserveId, decimals }))).catch(() => null)]);
-  return { status: "ok", fork, accounts: rows, reserves };
+  );
+  const reserveRead = readAaveV4Market(c, blockNumber)
+    .then((market) => market.reserves.flatMap(({ symbol, reserveId, decimals }) => symbol ? [{ symbol, reserveId, decimals }] : []))
+    .catch(() => null);
+  try {
+    const [rows, reserves] = await Promise.all([accountRows, reserveRead]);
+    return { status: "ok", fork, accounts: rows, reserves };
+  } catch {
+    return { status: "unavailable", code: "FORK_BALANCES_UNAVAILABLE", reason: "Could not read fork account balances at the pinned block. Check that this Anvil build supports Base-native B20 tokens.", howTo: HOWTO };
+  }
 }
 
 export async function fundAccount(account: string, symbol: string, amount: string, ownedWallets: readonly string[] = []): Promise<FundingRecord> {
