@@ -15,12 +15,12 @@ test("read-only live judge journey checks exact market data and a no-wallet simu
   expect(response?.status()).toBe(200);
   await page.getByRole("link", { name: "Discover", exact: true }).first().click();
   await page.getByRole("row", { name: /NVDAc/ }).first().getByRole("link", { name: /Passport/ }).click();
-  expect(new URL(page.url()).pathname.toLowerCase()).toBe(passport);
+  await expect(page).toHaveURL(url => url.pathname.toLowerCase() === passport);
   const lens = page.getByRole("region", { name: "Market Lens" });
   await expect(lens).toBeVisible();
   await expect(lens.getByText("Exact token quote", { exact: true })).toBeVisible();
   await expect(lens.getByText(/All issuers/)).toBeVisible();
-  await expect(lens.getByText(/lending oracle/i).first()).toBeVisible();
+  await expect(lens.getByText("Protocol oracle (Aave V4)", { exact: true })).toBeVisible();
   await expect(lens.getByText(/last closed.*candle ended/i)).toBeVisible();
   await lens.getByRole("button", { name: "Pro", exact: true }).click();
   await expect(lens.getByLabel("EMA 20/50")).toBeVisible();

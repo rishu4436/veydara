@@ -59,7 +59,7 @@ export function KaminoView() {
 
       <Panel title="Solana wallet obligations (read-only)">
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setQuery(owner.trim()); }}>
-          <input aria-label="Solana address" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Solana address" className="min-w-[320px] flex-1 rounded-lg border border-line bg-transparent px-3 py-1.5 font-mono text-[12px]" />
+          <input aria-label="Solana address" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Solana address" className="min-w-0 w-full sm:w-auto sm:flex-1 rounded-lg border border-line bg-transparent px-3 py-1.5 font-mono text-[12px]" />
           <button type="submit" className="rounded-lg border border-ice/50 px-3 py-1.5 text-[12.5px] text-ice">Read</button>
           <button type="button" onClick={() => { setOwner(SAMPLE); setQuery(SAMPLE); }} className="text-[11.5px] text-muted underline">use a public sample borrower</button>
         </form>

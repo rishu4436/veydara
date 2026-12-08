@@ -16,3 +16,5 @@ Production: https://veydara-app.vercel.app · Source: https://github.com/rishu44
 ## Release verification
 
 Compare the production domain's deployment SHA with the intended release SHA, not merely the newest GitHub commit. Retain the baseline deployment for rollback. Use the separate read-only browser configuration (`pnpm exec playwright test -c playwright.live.config.ts`) and never enable guest Proof Center coverage against a revision before the privacy fix. Fixture suites use `pnpm e2e`; their results do not prove live upstream behavior.
+
+First corrected release: `f966f09a08ecb84defcd66dca7b0e913f6719e35`, `dpl_AN35JMzyhdJtaGaxoyx28NY5G6HQ` Ready, [pre-merge CI](https://github.com/rishu4436/veydara/actions/runs/48027709063). Signed-out proof API: no private intents, Postgres store, no hosted curated fork records returned. Exact NVDAc CMC quote and 199 closed hourly candles still reported `cmc-pro`. Live judge journey passed after replacing an immediate URL assertion with a Playwright wait.
