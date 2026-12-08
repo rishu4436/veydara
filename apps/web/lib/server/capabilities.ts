@@ -76,7 +76,7 @@ export async function resolveCapabilities(): Promise<Capability[]> {
     cmcCap("cmc.rwa.map", "CMC RWA map / issuers", "discover", "rwaMap", "/v5/real-world-assets/map"),
     cmcCap("cmc.ohlcv", "CMC OHLCV candles (v5, CEX-aggregated)", "alpha", "cryptoOhlcvHistoricalV5", "/v5/cryptocurrency/ohlcv/historical"),
     cmcCap("cmc.kline", "CMC DEX K-line candles (exact token contract)", "alpha", "dexKlineCandles", "/v1/k-line/candles"),
-    { id: "cmc.rwa.marketpairs", label: "CMC RWA market pairs", pillar: "discover", status: "unavailable", reason: g.hasKey && !ps.usable ? "Probed 2026-11-21: HTTP 402 / 1004 (subscription expired). Documented Growth+ only; not called again." : "Growth+ plan only; not called (no repeated 403s).", checkedAt: now },
+    { id: "cmc.rwa.marketpairs", label: "CMC RWA market pairs", pillar: "discover", status: "unavailable", reason: g.hasKey && ps.usable ? "Accessible with the active CMC key (probed 2026-12-08: HTTP 200); no app route calls it yet." : g.hasKey ? "Probed 2026-11-21: HTTP 402 / 1004 (subscription expired)." : "Requires CMC_API_KEY.", checkedAt: now },
     { id: "cmc.ai", label: "CMC AI (/v5/cmc-ai/*)", pillar: "alpha", status: "unavailable", reason: g.hasKey && !ps.usable ? "Probed 2026-11-21: HTTP 402 / 1004 (subscription expired). Docs list Basic+ with a separate AI credit allowance; VEYDARA explanations come from its own deterministic pipeline." : "Key required; VEYDARA explanations come from its own deterministic pipeline.", checkedAt: now },
     (() => {
       const k = lastOk("/v1/k-line/candles");

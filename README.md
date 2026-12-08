@@ -2,7 +2,7 @@
 
 > Understands what you actually own, explains the exact instrument and its real risks, and shows every number's source.
 
-**Live:** https://veydara-app.vercel.app (Vercel, functions in Singapore, Neon Postgres in AWS ap-southeast-1). Live Base/Solana reads, SIWE accounts and the intent engine work there. Fork Lab and wallet signing on the fork show as *Unavailable* because the anvil fork only runs locally. CMC data uses the keyless public API until a CMC key is set in the Vercel project.
+**Live:** https://veydara-app.vercel.app (Vercel, functions in Singapore, Neon Postgres in AWS ap-southeast-1). Live Base/Solana reads, SIWE accounts and the intent engine work there. Fork Lab and wallet signing on the fork show as *Unavailable* because the anvil fork only runs locally. The CMC API key (`CMC_API_KEY`) is set in the Vercel project, so CMC data is served with the key.
 
 Built for the **CoinMarketCap API Hackathon, Round 2 — Real World Assets track** (submissions close 9 Dec 2026, 23:59 UTC).
 
@@ -34,7 +34,7 @@ Built for the **CoinMarketCap API Hackathon, Round 2 — Real World Assets track
 | **Capital Constellation** | Holdings → underlying → venues → live Aave position graph, with a table fallback. |
 | **CMC gateway + Proof Center** | Zod schemas, TTL cache, single-flight, negative caching, backoff, circuit breaker, expired-plan detection with keyless fallback, credit ledger (expected vs reported), recorded key-access probe. |
 
-**CMC key status (2026-11-21):** the project key answers `/v1/key/info` (450,000 credits/month, 600 req/min) but all data endpoints return **HTTP 402 / 1004 "subscription plan has expired"**. RWA quotes, the issuer graph and CEX-aggregated v5 OHLCV therefore show *Unavailable* with that reason; everything keyless-capable falls back to the public API automatically. See [docs/SOURCES-AND-CLAIMS.md §3a](docs/SOURCES-AND-CLAIMS.md).
+**CMC key status (2026-12-08):** the project key is **active** (no longer expired). `/v1/key/info` returns HTTP 200 (450,000 credits/month, 600 req/min, no expiry notice). RWA map, RWA info, RWA quotes/latest, the RWA issuers list/detail, RWA market-pairs, v3 quotes and DEX token all answer 200. **Not on this plan** (HTTP 403 "Your API Key subscription plan doesn't support this endpoint"): v5 CEX-aggregated OHLCV, historical RWA quotes and the CMC AI endpoints. Charts use the DEX K-line candles instead. RWA quotes and the issuer graph therefore work with the key; CEX-aggregated v5 OHLCV stays *Unavailable* (not on this plan). If a key is ever rejected as expired, keyless-capable endpoints fall back to the public API automatically. See [docs/SOURCES-AND-CLAIMS.md §3a](docs/SOURCES-AND-CLAIMS.md).
 
 Not built yet: mainnet execution (deliberately absent), push/email alert channels, Kamino writes, Morpho (researched) and Lista (blocked) adapters, an LLM explainer for intents. See [docs/PRODUCT-FEATURE-MATRIX.md](docs/PRODUCT-FEATURE-MATRIX.md).
 

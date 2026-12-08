@@ -47,16 +47,33 @@ NVDAX (xStocks / Backed) and NVDAon (Ondo) appear in the CMC RWA docs example as
 | RWA endpoints (8), parameters, plan availability, credit rules | https://coinmarketcap.com/api/documentation/pro-api-reference/real-world-assets/ | Read 2026-11-21; schemas in `packages/cmc/src/schemas.ts` |
 | `/v5/real-world-assets/map` costs 0 credits | RWA reference | Documented |
 | `/v5/real-world-assets/quotes/historical`: 1 credit / 100 points; Startup hourly 1 month, daily from 2020 | RWA reference | Documented; **doc example payload shows the Issuers List response** (reported as feedback) |
-| `/v5/real-world-assets/market-pairs/list` Growth+ | prompt + RWA reference | Not called |
+| `/v5/real-world-assets/market-pairs/list` | prompt + RWA reference | Documented Growth+; **verified accessible 2026-12-08** with the active project key (HTTP 200), though no app route calls it |
 | `/v5/cryptocurrency/ohlcv/historical` compact 10-value rows, Startup intraday 1 month | https://coinmarketcap.com/api/documentation/pro-api-reference/cryptocurrency | Documented; schema + fixture |
 | Keyless public API (`/public-api` prefix) for v3 quotes, v2 info, v1 map, DEX token/pools etc. | https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api | **Verified live** (fixtures `*.live.json`) |
 | Keyless rate limit error `1022` "You've reached the limit for anonymous access" | live response | Verified live (`fixtures/cmc/error-keyless-limit.live.json`) |
 | Missing-key error `1002` "API key missing." on key-only endpoints | live response | Verified live (`fixtures/cmc/error-key-missing.live.json`) |
 | `/v2/cryptocurrency/info?address=` returns HTTP 400 "Invalid value for 'slug': 'null'" for a **lowercase** EVM address and works with the checksummed form | live observation | Verified live; gateway sends checksummed addresses |
-| CMC AI family is `/v5/cmc-ai/coins/map`, `/v5/cmc-ai/latest`, `/v5/cmc-ai/coins/latest` (changelog v3.0.6, 2026-09-09); reference page lists Basic+, blog says Enterprise first then a separate AI credit allowance | https://coinmarketcap.com/api/documentation/pro-api-reference/cmc-ai | Probed 2026-11-21 → 402 with the project key (below) |
+| CMC AI family is `/v5/cmc-ai/coins/map`, `/v5/cmc-ai/latest`, `/v5/cmc-ai/coins/latest` (changelog v3.0.6, 2026-09-09); reference page lists Basic+, blog says Enterprise first then a separate AI credit allowance | https://coinmarketcap.com/api/documentation/pro-api-reference/cmc-ai | Probed 2026-12-08 with the active project key → 403 "subscription plan doesn't support this endpoint" (below) |
 | `/v1/k-line/candles` (DEX OHLCV by token or pool address) is keyless; docs: rows `[o,h,l,c,volume,timestamp(seconds),traders]` | keyless reference + `openapi-keyless.json` | **Verified live** 2026-11-21: timestamp is in **milliseconds** and numbers can exceed float precision (handled in `fromCmcKlineRows`; reported as feedback). 200 candles → `credit_count` 2 |
 
-### 3a. Project CMC key — access probe (2026-11-21, `scripts/probe-cmc-plan.mjs`, `fixtures/cmc/plan-probe.live.json`)
+### 3a. Project CMC key — access probe (re-run 2026-12-08, `scripts/probe-cmc-plan.mjs`, `fixtures/cmc/plan-probe.live.json`)
+
+**The key is active; it is no longer expired.** The 2026-11-21 results (all data endpoints HTTP 402 / 1004 "subscription plan has expired") are kept below for history only.
+
+The key itself is never stored. 2026-12-08: `/v1/key/info` → HTTP 200: monthly credit limit **450,000**, **600 req/min**, no expiry notice; the plan name is not returned by the endpoint.
+
+| Endpoint | HTTP | Result (2026-12-08) |
+|---|---|---|
+| `/v5/real-world-assets/map` (by `symbol`; `limit` above 100 → 400 "Invalid parameter"), `/info`, `/quotes/latest` | 200 | accessible |
+| `/v5/real-world-assets/issuers/list`, `/issuers`, `/market-pairs/list` | 200 | accessible |
+| `/v3/cryptocurrency/quotes/latest`, `/v1/dex/token` | 200 | accessible |
+| `/v5/real-world-assets/quotes/historical` | 403 | "Your API Key subscription plan doesn't support this endpoint." (not on this plan) |
+| `/v5/cryptocurrency/ohlcv/historical` (daily and hourly) | 403 | same (not on this plan) |
+| `/v5/cmc-ai/coins/map`, `/v5/cmc-ai/latest` | 403 | same (not on this plan) |
+
+Credits consumed by the 2026-12-08 probe: **6**.
+
+#### Earlier probe (2026-11-21, historical)
 
 The key itself is never stored. `/v1/key/info` → HTTP 200: monthly credit limit **450,000**, **600 req/min**, 0 credits used, resets 2026-12-01T00:00Z (05:30 IST); `status.notice`: *"Warning, your API Key subscription has expired and will be disabled shortly. Please make a payment during this grace period…"*. The plan name is not returned by the endpoint.
 

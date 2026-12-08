@@ -2,20 +2,20 @@
  "_fixture": {
   "kind": "live-probe",
   "note": "Recorded live from CMC Pro API with the project key (key not stored).",
-  "recordedAt": "2026-11-21T08:36:59.783Z"
+  "recordedAt": "2026-12-08T06:03:28.003Z"
  },
  "keyInfo": {
   "plan": {
    "credit_limit_monthly": 450000,
-   "credit_limit_monthly_reset": "In 9 days, 15 hours, 22 minutes",
-   "credit_limit_monthly_reset_timestamp": "2026-12-01T00:00:00.000Z",
+   "credit_limit_monthly_reset": "In 23 days, 17 hours, 56 minutes",
+   "credit_limit_monthly_reset_timestamp": "2027-01-01T00:00:00.000Z",
    "rate_limit_minute": 600
   },
   "usageMonth": {
-   "credits_used": 0,
-   "credits_left": 450000
+   "credits_used": 24,
+   "credits_left": 449976
   },
-  "notice": "Warning, your API Key subscription has expired and will be disabled shortly. Please make a payment during this grace period to avoid an interruption in your service."
+  "notice": null
  },
  "probes": [
   {
@@ -32,13 +32,13 @@
    "name": "rwa-map",
    "path": "/v5/real-world-assets/map",
    "params": {
-    "limit": "5000"
+    "symbol": "NVDA"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
    "credit_count": 0,
-   "accessible": false
+   "accessible": true
   },
   {
    "name": "rwa-info-nvda",
@@ -46,11 +46,11 @@
    "params": {
     "rwa_id": "2"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
-   "credit_count": 0,
-   "accessible": false
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
   },
   {
    "name": "rwa-quotes-latest-nvda",
@@ -58,11 +58,11 @@
    "params": {
     "rwa_id": "2"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
-   "credit_count": 0,
-   "accessible": false
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
   },
   {
    "name": "rwa-quotes-historical-nvda",
@@ -71,9 +71,9 @@
     "rwa_id": "2",
     "count": "5"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 403,
+   "error_code": "1006",
+   "error_message": "Your API Key subscription plan doesn't support this endpoint.",
    "credit_count": 0,
    "accessible": false
   },
@@ -81,11 +81,23 @@
    "name": "rwa-issuers-list",
    "path": "/v5/real-world-assets/issuers/list",
    "params": {},
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
-   "credit_count": 0,
-   "accessible": false
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
+  },
+  {
+   "name": "rwa-issuer-first",
+   "path": "/v5/real-world-assets/issuers",
+   "params": {
+    "issuer_id": "6878977dcbbf471de3366e85"
+   },
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
   },
   {
    "name": "rwa-market-pairs",
@@ -94,11 +106,11 @@
     "rwa_id": "2",
     "limit": "1"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
-   "credit_count": 0,
-   "accessible": false
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
   },
   {
    "name": "ohlcv-v5-nvdac-daily",
@@ -108,9 +120,9 @@
     "interval": "daily",
     "count": "5"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 403,
+   "error_code": "1006",
+   "error_message": "Your API Key subscription plan doesn't support this endpoint.",
    "credit_count": 0,
    "accessible": false
   },
@@ -122,9 +134,9 @@
     "interval": "hourly",
     "count": "5"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 403,
+   "error_code": "1006",
+   "error_message": "Your API Key subscription plan doesn't support this endpoint.",
    "credit_count": 0,
    "accessible": false
   },
@@ -134,11 +146,11 @@
    "params": {
     "id": "1027"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
-   "credit_count": 0,
-   "accessible": false
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
+   "credit_count": 1,
+   "accessible": true
   },
   {
    "name": "dex-token-nvdac",
@@ -147,11 +159,11 @@
     "platform": "base",
     "address": "0x04689a41629776563e6822f76f2e57d148d28513"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 200,
+   "error_code": "0",
+   "error_message": "",
    "credit_count": 0,
-   "accessible": false
+   "accessible": true
   },
   {
    "name": "cmc-ai-map",
@@ -159,9 +171,9 @@
    "params": {
     "crypto_id": "1"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 403,
+   "error_code": "1006",
+   "error_message": "Your API Key subscription plan doesn't support this endpoint.",
    "credit_count": 0,
    "accessible": false
   },
@@ -171,9 +183,9 @@
    "params": {
     "type": "top_news"
    },
-   "http": 402,
-   "error_code": "1004",
-   "error_message": "Your API Key's subscription plan has expired.",
+   "http": 403,
+   "error_code": "1006",
+   "error_message": "Your API Key subscription plan doesn't support this endpoint.",
    "credit_count": 0,
    "accessible": false
   }
