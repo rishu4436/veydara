@@ -25,7 +25,9 @@ async function runPreset(page: Page, preset: RegExp) {
 test("user wallet signs the verified pipeline on the local fork", async ({ page }) => {
   // The reserve selector must use the pinned fork, not the independent live market endpoint.
   await page.route("**/api/aave/market", route => route.fulfill({ status: 503, body: "{}" }));
-  const w = await installMockWallet(page, { count: 1 });
+  const forkRpc = new URL(process.env.FORK_RPC_URL ?? "http://127.0.0.1:8545");
+  if (forkRpc.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(forkRpc.hostname)) throw new Error("Fork wallet tests require a local loopback RPC");
+  const w = await installMockWallet(page, { count: 1, forkRpc: forkRpc.toString() });
   await page.goto("/account");
   await page.getByRole("button", { name: /Browser wallet · Base/ }).click();
   await page.getByRole("button", { name: "Sign in with Ethereum" }).click();

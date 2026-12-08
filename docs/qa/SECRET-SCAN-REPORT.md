@@ -1,2 +1,4 @@
 # Credential scan
 Gitleaks 8.30.1 with full redaction scanned fetched Git history and a tracked candidate export. Each scan flagged eight generic patterns. Three are public addresses (Aave Spoke, native gateway, CMC token); five are local-fork verifier text containing numeric draw-cap and debt values. No credential was confirmed. Locations: packages/protocols/src/aave-v4-base.ts lines 21 and 27; fixtures/cmc/crypto-quotes-latest-v3.live.json line 424; five fixtures/fork verifier details at lines 70–170. No rule was suppressed and no credential was printed or rotated. Server-only environment metadata was inspected without values. This does not certify inaccessible logs or artifacts.
+
+Final locally built browser assets: Gitleaks returned zero findings, no source maps were generated, and the static JavaScript marker check found no CMC auth header or private-prefixed client configuration. This claim covers the built client assets, not all hosted server logs.

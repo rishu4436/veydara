@@ -1,2 +1,6 @@
 # Browser verification
 The opt-in Playwright matrix covers Chromium, Firefox, WebKit, Android Chrome emulation and mobile Safari emulation. The read-only suite checks 12 routes and eight widths. Set VEYDARA_QA_MATRIX=1 and use the separate playwright.live.config.ts; select a project for installed engines. A downloaded browser is not a pass. WebKit locally needs GTK/Graphene platform libraries. Device emulation is not physical Android/iOS.
+
+Firefox launch was attempted twice and failed before navigation (profile launch issue; host NSS also lacks required symbols). WebKit and mobile Safari emulation could not launch because GTK/Graphene libraries were unavailable. An initial Android production run surfaced React hydration recovery on Overview and Account despite finishing the journey. The follow-up delays rendering discovered Solana adapters until after hydration without removing supported adapters. The two-page Android-emulated fixture regression passed.
+
+On final production 7e9e5fb, all four read-only browser tests passed: desktop Chromium and Android Chrome emulation each passed the live judge journey and the 12-route/eight-width sweep. This reproduced the initial Android failure before the follow-up and confirmed resolution afterwards. The screenshots show production data with no user account connected.
