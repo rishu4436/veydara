@@ -31,6 +31,14 @@ for (const [name, make] of [["postgres (PGlite + committed migrations)", pg], ["
       expect(await s.consumeNonce("missing1", now)).toBe(false);
     });
 
+    it("allocates an issued nonce to only one simultaneous verification", async () => {
+      const s = await make();
+      const now = new Date();
+      await s.createNonce("concurrent-fixture", new Date(now.getTime() + 60_000));
+      const decisions = await Promise.all(Array.from({ length: 5 }, () => s.consumeNonce("concurrent-fixture", now)));
+      expect(decisions.filter(Boolean)).toHaveLength(1);
+    });
+
     it("wallet ownership: one user per wallet, many wallets per user", async () => {
       const s = await make();
       await s.createUser("u1");

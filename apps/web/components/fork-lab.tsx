@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ExecutionRecord, Prepared, FundingRecord } from "@veydara/execution";
-import type { AaveMarket } from "@veydara/protocols";
+import type { ForkStatus } from "@/lib/server/fork";
 import { getJson, shortAddr } from "@/lib/client/api";
 import { Panel } from "./analysis";
 import { ForkTag, PositionDiff, RecordCard, StageList } from "./fork-ui";
@@ -13,9 +13,7 @@ import { CapabilityBadge } from "./badge";
 import { useSession } from "@/lib/client/session";
 import { authFetch } from "@/lib/client/auth-fetch";
 
-type Status =
-  | { status: "ok"; fork: { chainId: number; forkBlockNumber: string; upstreamHost: string; currentBlock: string; rpcHost: string; network: string | null }; accounts: { address: string; eth: string; balances: Record<string, string> }[] }
-  | { status: "unavailable"; code: string; reason: string; howTo: string };
+
 type PreparedView = Pick<Prepared, "id" | "fork" | "intent" | "route" | "verdict" | "simulation" | "preview" | "stages" | "blockedReason">;
 type ActionRow = { kind: "supply" | "enableCollateral" | "borrow" | "repay" | "withdraw"; symbol: string; amount: string };
 
@@ -41,7 +39,7 @@ function toBase(amount: string, decimals: number): string {
   return (BigInt(w || "0") * 10n ** BigInt(decimals) + BigInt((f + "0".repeat(decimals)).slice(0, decimals) || "0")).toString();
 }
 
-export function ForkBanner({ s }: { s: Status }) {
+export function ForkBanner({ s }: { s: ForkStatus }) {
   if (s.status !== "ok") return null;
   return (
     <div role="note" className="flex flex-wrap items-center gap-2 rounded-xl border border-violet/50 bg-violet/10 px-4 py-2.5 text-[12.5px]">
@@ -53,8 +51,7 @@ export function ForkBanner({ s }: { s: Status }) {
 
 export function ForkLab() {
   const qc = useQueryClient();
-  const st = useQuery({ queryKey: ["fork-status"], queryFn: () => getJson<Status>("/api/fork/status"), refetchInterval: 15_000 });
-  const mk = useQuery({ queryKey: ["aave-market"], queryFn: () => getJson<{ market: AaveMarket }>("/api/aave/market"), staleTime: 30_000 });
+  const st = useQuery({ queryKey: ["fork-status"], queryFn: () => getJson<ForkStatus>("/api/fork/status"), refetchInterval: 15_000 });
   const [account, setAccount] = useState<string | null>(null);
   const [signer, setSigner] = useState<"anvil-test-account" | "wallet">("anvil-test-account");
   const [walletStep, setWalletStep] = useState<string | null>(null);
@@ -72,8 +69,9 @@ export function ForkLab() {
   const s = st.data;
   const anvilAcct = account ?? (s?.status === "ok" ? s.accounts[0]?.address ?? null : null);
   const acct = signer === "wallet" ? (walletProven ? wallet.address ?? null : null) : anvilAcct;
-  const reserves = mk.data?.market.reserves ?? [];
+  const reserves = s?.status === "ok" ? (s.reserves ?? []) : [];
   const bySym = (sym: string) => reserves.find((r) => r.symbol === sym);
+  const missingReserves = [...new Set(rows.filter((r) => !bySym(r.symbol)).map((r) => r.symbol))];
 
   const fund = useMutation({
     mutationFn: () => postJson<{ funding: FundingRecord }>("/api/fork/fund", { account: acct, symbol: fundSym, amount: fundAmt }),
@@ -184,8 +182,10 @@ export function ForkLab() {
           </ul>
           <button type="button" onClick={() => setRows([...rows, { kind: "supply", symbol: "NVDAc", amount: "1" }])} className="mt-2 text-[11.5px] text-ice underline">add action</button>
           <div className="mt-4">
-            <button type="button" disabled={!acct || !rows.length || prep.isPending} onClick={() => prep.mutate()} className="rounded-lg border border-ice/50 px-3 py-1.5 text-[12.5px] text-ice disabled:opacity-40">{prep.isPending ? "Validating, simulating…" : "Prepare: validate → verify → simulate → preview"}</button>
+            <button type="button" disabled={!acct || !rows.length || prep.isPending || st.isError || missingReserves.length > 0} onClick={() => prep.mutate()} className="rounded-lg border border-ice/50 px-3 py-1.5 text-[12.5px] text-ice disabled:opacity-40">{prep.isPending ? "Validating, simulating…" : "Prepare: validate → verify → simulate → preview"}</button>
           </div>
+          {(!s.reserves || st.isError) && <p role="status" className="mt-2 text-[12px] text-amber">Fork reserve metadata is unavailable. Preparing a route is disabled until the local fork responds.</p>}
+          {s.reserves && !st.isError && missingReserves.length > 0 && <p role="status" className="mt-2 text-[12px] text-amber">Reserve not available at this fork block: {missingReserves.join(", ")}.</p>}
           {err && <p className="mt-2 text-[12px] text-danger">{err}</p>}
         </Panel>
       </div>

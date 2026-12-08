@@ -21,3 +21,9 @@ Ran the three positive cases with `pnpm record:fork -t` (2 additional drills del
 | Withdraw 0.2 NVDAc | 60315129 | 1 success | 3635645893215474620 |
 
 The ephemeral fork is not a mainnet network and its receipts must never be represented as such. Existing historical fixtures remain unchanged. No bypass, deliberate forced-send/revert drill or production signing was tested. Browser verification, when present, uses a mock injected wallet and is not evidence of real extension support.
+
+## Browser fixture and issue register
+
+On the verified baseline, the Base-compatible Chromium/mock-wallet run connected, completed valid SIWE, added/switched to local chain 31337, and funded 1 NVDAc. The positive test failed (0/1) before the first signing request: Prepare was enabled before symbol metadata loaded, and it reported `unknown reserve NVDAc`. The trace showed no prepare API request and no wallet signing for this attempt. The old browser selector depended on a separate live Base snapshot, not on the local fork used for signing. This was a fork-only P1 workflow blocker.
+
+The correction gets symbol, reserve ID and decimals from the already-guarded local fork status, pinned to the same local block as its displayed balances. The browser disables Prepare and states why if current fork metadata is unavailable or does not contain a selected asset. The server still revalidates the transaction preview against genuinely fresh, internally block-consistent local state before any signing. Hosted execution remains disabled. The isolated browser fixture has a missing-data regression, and the positive local-wallet test deliberately keeps the unrelated live market endpoint unavailable.
