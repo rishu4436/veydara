@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { PRESETS } from "@veydara/intent";
-import { sessionWithWallets } from "@/lib/server/auth";
-import { errorResponse, json, rateLimit, sameOrigin } from "@/lib/server/http";
+import { currentSession, strictSameOrigin } from "@/lib/server/auth";
+import { checkCsrf } from "@veydara/auth";
+import { errorResponse, json, rateLimit } from "@/lib/server/http";
 import { runIntent } from "@/lib/server/intent";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +15,16 @@ export async function GET() {
 
 /** Parse a goal deterministically into bounded constraints, then run the constrained Solver Arena. Read-only: nothing is signed. */
 export async function POST(req: Request) {
-  const bad = sameOrigin(req) ?? rateLimit(req, "intent", 20);
+  const bad = strictSameOrigin(req) ?? rateLimit(req, "intent", 20);
   if (bad) return bad;
   const b = B.safeParse(await req.json().catch(() => null));
   if (!b.success) return json({ error: { code: "BAD_REQUEST", message: b.error.issues.map((i) => i.message).join("; ") } }, { status: 400 });
   try {
-    return json(await runIntent({ user: b.data.address, text: b.data.text, preset: b.data.preset }, (await sessionWithWallets(req))?.userId ?? null));
+    const session = await currentSession(req);
+    if (session && !checkCsrf(session, req.headers.get("x-csrf-token"))) {
+      return json({ error: { code: "CSRF", message: "Missing or invalid CSRF token." } }, { status: 403 });
+    }
+    return json(await runIntent({ user: b.data.address, text: b.data.text, preset: b.data.preset }, session?.userId ?? null));
   } catch (e) {
     return errorResponse(e);
   }

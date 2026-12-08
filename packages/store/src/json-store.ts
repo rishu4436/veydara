@@ -162,8 +162,9 @@ export class JsonStore implements Store {
     this.save();
   }
 
-  async listProofs(limit: number) {
-    return [...this.load().proofs].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit);
+  async listUserProofs(userId: string, kind: string, limit: number) {
+    if (!userId) return [];
+    return this.load().proofs.filter((p) => p.userId === userId && p.kind === kind).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit);
   }
 
   async appendLedger(rows: LedgerRow[]) {

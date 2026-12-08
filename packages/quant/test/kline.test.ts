@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeCandles, fromCmcKlineRows, INTERVAL_MS } from "../src";
+import { completeCandles, detectGaps, fromCmcKlineRows, INTERVAL_MS, rsi } from "../src";
 
 describe("fromCmcKlineRows", () => {
   // Rows copied from a live keyless /v1/k-line/candles response for NVDAc on Base (2026-11-21), truncated.
@@ -52,5 +52,27 @@ describe("wickOutliers", () => {
     const o = wickOutliers(c);
     expect(o).toEqual([{ index: 5, openTime: 5, side: "high", price: 400 }]);
     expect(c[5]!.high).toBe(400);
+  });
+});
+
+describe("closed market candle integrity", () => {
+  const h = INTERVAL_MS["1h"]!;
+  const t = 1794873600000;
+  it("sorts, deduplicates identical rows and excludes conflicting and impossible candles", () => {
+    const rows = [[2, 4, 1, 3, 0, t + 3*h], [2, 4, 1, 3, 0, t], [2, 4, 1, 3, 0, t],
+      [2, 4, 1, 3, 1, t+h], [2, 4, 1, 3.1, 1, t+h], [2, 2, 1, 3, 0, t+2*h]];
+    const c = completeCandles(fromCmcKlineRows(rows, h, t+5*h));
+    expect(c.map(x => [x.openTime, x.volume])).toEqual([[t, 0], [t+3*h, 0]]);
+  });
+  it("preserves missing volume as null without rewriting it as zero", () => {
+    const candles = completeCandles(fromCmcKlineRows([[2,4,1,3," ",t], [2,4,1,3,-1,t+h]], h, t+3*h));
+    expect(candles.map(x => x.volume)).toEqual([null, null]);
+  });
+  it("reports a gap with just two candles using the requested interval", () => {
+    const c = completeCandles(fromCmcKlineRows([[2,4,1,3,0,t], [2,4,1,3,0,t+2*h]], h, t+3*h));
+    expect(detectGaps(c, 1.5, h)).toEqual([{index: 1, gapMs: 2*h}]);
+  });
+  it("treats unchanged closes as neutral, not overbought", () => {
+    expect(rsi(Array.from({length: 20}, () => 130)).slice(14)).toEqual(Array(6).fill(50));
   });
 });

@@ -12,7 +12,7 @@ function persistentSink() {
     buf = [];
     store()
       .appendLedger(rows.map((e) => ({ at: e.at, endpoint: e.endpoint, mode: e.mode, feature: e.feature, outcome: e.outcome, httpStatus: e.httpStatus ?? null, expectedCredits: e.expectedCredits, actualCredits: e.actualCredits ?? null, errorCode: e.errorCode ?? null, latencyMs: e.latencyMs ?? null })))
-      .catch((err: unknown) => console.warn("credit ledger persistence failed:", (err as Error).message));
+      .catch(() => console.warn("CMC credit ledger persistence failed."));
   };
   return (e: LedgerEntry) => {
     buf.push(e);

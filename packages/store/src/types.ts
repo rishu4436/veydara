@@ -46,7 +46,7 @@ export interface Store {
   ackAlert(userId: string, alertKey: string): Promise<boolean>;
   listAlerts(userId: string): Promise<AlertRow[]>;
   saveProof(row: ProofRow): Promise<void>;
-  listProofs(limit: number): Promise<ProofRow[]>;
+  listUserProofs(userId: string, kind: string, limit: number): Promise<ProofRow[]>;
   appendLedger(rows: LedgerRow[]): Promise<void>;
   listLedger(limit: number): Promise<LedgerRow[]>;
 }

@@ -25,6 +25,15 @@ describe("deterministic intent parser", () => {
     expect(a).toEqual(parseIntent("borrow max against apple, buy a yacht"));
     expect(a.constraints).toMatchObject({ borrowAmountUsd: null, collateral: ["AAPLc"] });
     expect(a.unrecognised).toEqual(["buy a yacht"]);
+    expect(a.ok).toBe(false);
+  });
+
+  it("requires clarification for conflicting requests or unsupported collateral", () => {
+    expect(parseIntent("keep HF above 1.8, keep HF above 1.5").errors).toContain("Conflicting values for minHealthFactor. Give one value before requesting a plan.");
+    expect(parseIntent("borrow USDC against a mystery token").ok).toBe(false);
+    expect(parseIntent("").ok).toBe(false);
+    expect(parseIntent("borrow USDC against NVDAc").ok).toBe(true);
+    expect(parseIntent("maximize borrowing while maintaining a health factor of 1.5").ok).toBe(true);
   });
 
   it("rejects out-of-bound values instead of clamping", () => {

@@ -29,8 +29,8 @@ export async function loadCandles(chain: "base" | "solana", address: string, int
   return {
     status: "ok",
     candles,
-    droppedForming: all.length - candles.length,
-    gaps: detectGaps(candles).length,
+    droppedForming: all.filter(c => !c.closed).length,
+    gaps: detectGaps(candles, 1.5, INTERVAL_MS[interval]).length,
     provenance: r.provenance,
     source: { endpoint: "/v1/k-line/candles", platform: t.platform, address: t.address, interval, note: t.note, basis: "On-chain DEX trades of this exact token contract, aggregated by CMC (USD). Not the underlying stock's exchange price." },
   };

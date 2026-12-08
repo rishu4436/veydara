@@ -1,7 +1,7 @@
 /**
  * Deterministic natural-language → Constraints parser. Pure regex grammar, no model calls.
  * Every recognised phrase is recorded in `trace` (span → field). Clauses that match nothing are
- * returned in `unrecognised` so the UI can say exactly what was ignored. Out-of-bound values are
+ * returned in `unrecognised` and block the solve until clarified. Out-of-bound values are
  * errors, never clamped. An LLM is never needed; if one is configured it may only explain.
  */
 import { BOUNDS, ConstraintsSchema, DEFAULT_CONSTRAINTS, EQUITY_SYMBOLS, PRESETS, type Constraints, type EquitySymbol } from "./constraints";
@@ -70,6 +70,14 @@ const RULES: Rule[] = [
     },
   },
   {
+    re: /\b(?:borrow\s+usdc|maximi[sz]e\s+(?:my\s+)?borrowing(?:\s+(?:usdc|capacity))?)\b(?!\s*[0-9$])/g,
+    apply: (m, c, r) => {
+      c.goal = "borrow";
+      c.borrowAmountUsd = null;
+      r.trace.push({ span: m[0], field: "borrowAmountUsd", value: "max allowed by constraints" });
+    },
+  },
+  {
     re: new RegExp(String.raw`\b(?:against|using|with|backed by|collateral(?:ise|ize)?d? (?:by|with)?)\s+(?:my\s+)?((?:(?:${ALIAS_RE})(?:\s*(?:,|and|&|\+|/)\s*)?)+)`, "g"),
     apply: (m, c, r) => {
       const syms = [...m[1]!.matchAll(new RegExp(String.raw`\b(${ALIAS_RE})\b`, "g"))].map((x) => ALIASES[x[1]!]!);
@@ -78,7 +86,7 @@ const RULES: Rule[] = [
     },
   },
   {
-    re: /\b(?:keep|stay|maintain|hold)?\s*(?:my\s+)?(?:hf|health(?:\s*factor)?)\s*(?:above|over|at least|>=|≥|>|of at least|no lower than|not below|min(?:imum)?(?: of)?)?\s*([0-9]+(?:\.[0-9]+)?)\b/g,
+    re: /\b(?:keep|stay|maintain(?:ing)?|hold)?\s*(?:(?:my|a|the)\s+)?(?:hf|health(?:\s*factor)?)\s*(?:above|over|at least|>=|≥|>|of at least|of|no lower than|not below|min(?:imum)?(?: of)?)?\s*([0-9]+(?:\.[0-9]+)?)\b/g,
     apply: (m, c, r) => {
       const v = Number(m[1]);
       if (!inBounds(r, "minimum health factor", v, BOUNDS.minHealthFactor)) return;
@@ -163,6 +171,12 @@ export function parseIntent(text: string, opts: { preset?: string } = {}): Parse
     .map((s) => s.trim())
     .filter((s) => s && s.split(/\s+/).some((w) => !FILLER.test(w)));
   r.unrecognised = leftovers;
+  if (leftovers.length) r.errors.push("An instruction was not understood. Clarify it before requesting a plan.");
+  if (r.trace.length === 0 && r.errors.length === 0) r.errors.push("Enter a supported instruction or choose a preset.");
+  for (const field of ["preset", "borrowAmountUsd", "minHealthFactor", "survivesDropPct", "gapPct", "maxAprPct", "horizonDays"] as const) {
+    const distinct = new Set(r.trace.filter((item) => item.field === field).map((item) => item.value));
+    if (distinct.size > 1) r.errors.push(`Conflicting values for ${field}. Give one value before requesting a plan.`);
+  }
   if (c.minHealthFactor < BOUNDS.policyFloorHealthFactor) {
     r.notes.push(`Requested HF ${c.minHealthFactor} is below VEYDARA's policy floor; plans must still reach HF ≥ ${BOUNDS.policyFloorHealthFactor}.`);
   }

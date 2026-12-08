@@ -66,6 +66,8 @@ export async function requireAuth(req: Request, opts: { csrf: boolean }): Promis
   if (so) return { error: so };
   const session = await currentSession(req);
   if (!session) return { error: deny(401, "UNAUTHENTICATED", "Sign in with Ethereum first.") };
+  const viewer = req.headers.get("x-veydara-viewer");
+  if (viewer !== null && viewer !== session.userId) return { error: deny(409, "VIEWER_CHANGED", "The signed-in account changed. Reload and try again.") };
   if (opts.csrf && !checkCsrf(session, req.headers.get("x-csrf-token"))) return { error: deny(403, "CSRF", "Missing or invalid CSRF token.") };
   return { session };
 }

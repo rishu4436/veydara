@@ -162,8 +162,8 @@ export async function finishWallet(previewId: string, submitted: SubmittedTx[], 
   return rec;
 }
 
-export async function proofRecords(): Promise<(ExecutionRecord & { origin: "local-run" | "committed-evidence" })[]> {
-  const local = (await store().listProofs(200)).filter((p) => p.kind === "fork-execution").map((p) => ({ ...(p.record as ExecutionRecord), origin: "local-run" as const }));
+export async function proofRecords(userId: string | null): Promise<(ExecutionRecord & { origin: "local-run" | "committed-evidence" })[]> {
+  const local = userId ? (await store().listUserProofs(userId, "fork-execution", 200)).map((p) => ({ ...(p.record as ExecutionRecord), origin: "local-run" as const })) : [];
   const committed = listRecords(join(repoRoot(), "fixtures/fork")).map((r) => ({ ...r, origin: "committed-evidence" as const }));
   return [...local, ...committed];
 }

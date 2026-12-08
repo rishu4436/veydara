@@ -26,7 +26,14 @@ test("Market Lens keeps research and the simulated stress test separate", async 
   await expect(panel).toContainText("Above the modeled boundary");
   await panel.getByLabel("Hypothetical debt").fill("900");
   await expect(panel).toContainText("Below the modeled liquidation boundary");
+  const slider = panel.getByRole("slider", { name: /Oracle price drop/ });
+  await slider.press("End");
+  await expect(slider).toHaveValue("100");
+  await expect(panel.getByRole("img", { name: "Simulated health factor 0.00; modeled boundary 1.00" })).toBeVisible();
+  await panel.getByLabel("Hypothetical debt").fill("");
+  await expect(panel).toContainText("Enter a positive collateral amount and debt");
+  await expect(panel.getByText("Health factor after the drop")).toHaveCount(0);
   await panel.getByLabel("Hypothetical debt").fill("0");
-  await expect(panel).toContainText("positive oracle price");
+  await expect(panel).toContainText("No debt. No modeled liquidation exposure.");
   await expect(panel.getByText("Health factor after the drop")).toHaveCount(0);
 });

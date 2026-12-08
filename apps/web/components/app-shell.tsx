@@ -22,10 +22,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const g = useGuardian();
   const session = useSession();
-  const signedIn = Boolean(session.data?.authenticated);
+  const userId = session.data?.userId ?? null;
   useEffect(() => {
-    void guardian.attachServer(signedIn);
-  }, [signedIn]);
+    void guardian.attachServer(userId);
+  }, [userId]);
   const activeAlerts = g.inbox.filter((a) => a.active && !a.acked);
   const dataset = useQuery({ queryKey: ["dataset"], queryFn: () => getJson<{ mode: "live" | "fixture" }>("/api/dataset"), staleTime: Infinity });
   const caps = useQuery({ queryKey: ["capabilities"], queryFn: () => getJson<CapabilitiesResponse>("/api/capabilities"), staleTime: 60_000 });

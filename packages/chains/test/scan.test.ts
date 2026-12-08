@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicClient } from "viem";
-import { BASE_TOKENS, scanBaseWallet, scanSolanaWallet } from "../src";
+import { BASE_TOKENS, scanBaseWallet, scanSolanaWallet, solanaRpc } from "../src";
 
 /** FIXTURE chain client: deterministic responses, clearly not live data. */
 function fakeClient(balances: Record<string, bigint>, extras: Record<string, [bigint, string, string, number]> = {}): PublicClient {
@@ -28,6 +28,10 @@ const USDC = BASE_TOKENS.find((t) => t.symbol === "USDC")!.address;
 const NVDAC = BASE_TOKENS.find((t) => t.symbol === "NVDAc")!.address;
 
 describe("Base scan (fixture client)", () => {
+  it("returns a stable public message for a provider failure", async () => {
+    const client = { ...fakeClient({}), getBlockNumber: async () => { throw new Error("internal provider diagnostics"); } } as PublicClient;
+    await expect(scanBaseWallet(OWNER, { client })).rejects.toMatchObject({ code: "RPC_UNAVAILABLE", message: "The Base RPC provider is unavailable." });
+  });
   it("empty wallet yields no holdings and no invented data", async () => {
     const r = await scanBaseWallet(OWNER, { client: fakeClient({}) });
     expect(r.holdings).toHaveLength(0);
@@ -56,6 +60,10 @@ describe("Base scan (fixture client)", () => {
 });
 
 describe("Solana scan (fixture RPC)", () => {
+  it("returns a stable public message for a provider failure", async () => {
+    const fetchFixture: typeof fetch = async () => Response.json({ error: { message: "internal provider diagnostics" } });
+    await expect(solanaRpc(undefined, fetchFixture)("getBalance", [])).rejects.toMatchObject({ code: "RPC_UNAVAILABLE", message: "The Solana RPC provider is unavailable." });
+  });
   it("aggregates token accounts by mint and quarantines unknown mints", async () => {
     const rpc = async (method: string, params: unknown[]) => {
       if (method === "getBalance") return { context: { slot: 999 }, value: 0 };

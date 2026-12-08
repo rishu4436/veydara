@@ -39,6 +39,6 @@ export async function runIntent(input: { user: string; text: string; preset?: st
       plans: plans.map((p) => ({ ...p, borrowFormatted: formatUnitsSafe(BigInt(p.plan.borrowAmount), usdc.decimals), interestFormatted: formatUnitsSafe(BigInt(p.interestOverHorizon), usdc.decimals) })),
     },
   };
-  await store().saveProof({ id: res.id, kind: "intent-solve", label: res.label, outcome: sol.outcome, account: res.user, userId, createdAt: res.createdAt, record: res }).catch(() => null);
+  if (userId) await store().saveProof({ id: res.id, kind: "intent-solve", label: res.label, outcome: sol.outcome, account: res.user, userId, createdAt: res.createdAt, record: res }).catch(() => null);
   return res;
 }
