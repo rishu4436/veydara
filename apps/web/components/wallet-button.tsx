@@ -54,7 +54,14 @@ export function ConnectOptions({ onDone }: { onDone?: () => void }) {
   const { select } = useVeydaraWallet();
   const injected = connectors[0];
   const [hasEvm, setHasEvm] = useState(false);
-  useEffect(() => setHasEvm("ethereum" in window), []);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setHasEvm("ethereum" in window);
+    setMounted(true);
+  }, []);
+  // Android Wallet Standard can discover a mobile adapter before hydration.
+  // Keep the server and first client render identical, then show real adapters.
+  const visibleSolanaWallets = mounted ? sol.wallets : [];
   return (
     <div className="space-y-2">
       <button
@@ -69,8 +76,8 @@ export function ConnectOptions({ onDone }: { onDone?: () => void }) {
       </button>
       <div className="rounded-xl border border-line bg-surface p-2">
         <p className="px-1 pb-1 text-[11px] text-faint">Solana (Wallet Standard)</p>
-        {sol.wallets.length === 0 && <p className="px-1 text-xs text-muted">No Solana wallet detected in this browser.</p>}
-        {sol.wallets.map((w) => (
+        {visibleSolanaWallets.length === 0 && <p className="px-1 text-xs text-muted">No Solana wallet detected in this browser.</p>}
+        {visibleSolanaWallets.map((w) => (
           <button
             key={w.adapter.name}
             type="button"

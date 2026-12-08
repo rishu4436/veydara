@@ -11,7 +11,7 @@ const evidenceRoot = process.env.VEYDARA_QA_SCREENSHOTS;
 test("read-only live judge journey checks exact market data and a no-wallet simulation", async ({ page }, info) => {
   const evidence = evidenceRoot && (info.project.name ? join(evidenceRoot, info.project.name) : evidenceRoot);
   const errors: string[] = [];
-  page.on("pageerror", error => errors.push(error.name));
+  page.on("pageerror", error => errors.push(`${new URL(page.url()).pathname}: ${error.message.replace(/https?:\/\/[^\s)]+/g, "[url]").replace(/[A-Za-z0-9_=-]{24,}/g, "[redacted]").slice(0, 220)}`));
   if (!info.project.name.includes("emulated")) await page.setViewportSize({ width: 1440, height: 900 });
   const response = await page.goto("/", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
@@ -56,7 +56,7 @@ test("read-only live judge journey checks exact market data and a no-wallet simu
 test("public route smoke, refresh, history and eight viewport widths", async ({ page }, info) => {
   const evidence = evidenceRoot && (info.project.name ? join(evidenceRoot, info.project.name) : evidenceRoot);
   const errors: string[] = [];
-  page.on("pageerror", error => errors.push(error.name));
+  page.on("pageerror", error => errors.push(`${new URL(page.url()).pathname}: ${error.message.replace(/https?:\/\/[^\s)]+/g, "[url]").replace(/[A-Za-z0-9_=-]{24,}/g, "[redacted]").slice(0, 220)}`));
   const routes = process.env.VEYDARA_QA_INCLUDE_PROOF === "1" ? [...baseRoutes, "/proof"] : baseRoutes;
   for (const route of routes) {
     await page.setViewportSize({ width: 1440, height: 900 });
