@@ -45,12 +45,11 @@ export interface ScanResult {
 export async function scanBaseWallet(ownerInput: string, opts: { client?: PublicClient; rpcUrl?: string; extraTokens?: string[] } = {}): Promise<ScanResult> {
   const owner = normalizeEvmAddress(ownerInput);
   const client = opts.client ?? makeBaseClient(opts.rpcUrl);
-  const rpcLabel = opts.rpcUrl ? "configured BASE_RPC_URL" : DEFAULT_BASE_RPC;
   let blockNumber: bigint;
   try {
     blockNumber = await client.getBlockNumber();
-  } catch (e) {
-    throw new VeydaraError("RPC_UNAVAILABLE", `Base RPC unreachable (${rpcLabel}): ${(e as Error).message.slice(0, 160)}`);
+  } catch {
+    throw new VeydaraError("RPC_UNAVAILABLE", "The Base RPC provider is unavailable.");
   }
   const fetchedAt = new Date().toISOString();
   const prov = (contract: string): Provenance => ({

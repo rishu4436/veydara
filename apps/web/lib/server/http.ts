@@ -25,7 +25,8 @@ export function errorResponse(e: unknown): NextResponse {
     const status = e.code === "INVALID_ADDRESS" || e.code === "UNSUPPORTED_CHAIN" ? 400 : e.code === "RPC_UNAVAILABLE" ? 503 : 502;
     return NextResponse.json({ error: { code: e.code, message: e.message } }, { status });
   }
-  console.error(e);
+  // Driver/provider error objects can embed credentials, SQL values or request URLs.
+  console.error("VEYDARA request failed with an unexpected server error.");
   return NextResponse.json({ error: { code: "INTERNAL", message: "Unexpected server error" } }, { status: 500 });
 }
 

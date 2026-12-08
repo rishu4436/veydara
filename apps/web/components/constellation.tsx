@@ -57,8 +57,8 @@ function build(d: PortfolioResponse, p: PositionAnalysis | null): { nodes: Node[
   for (const h of d.holdings) {
     const v = h.identity.verified;
     const sym = v?.symbol ?? h.identity.display.symbol;
-    const hid = `h:${h.address}`;
-    add({ id: hid, label: sym, sub: `${h.formatted}`, kind: "holding", valueUsd: h.valueUsd ? Number(h.valueUsd) : null, href: `/asset/${h.chain}/${h.address}` });
+    const hid = `h:${h.chain}:${h.address}`;
+    add({ id: hid, label: sym, sub: h.address === "native" ? `${h.formatted} · native asset` : h.formatted, kind: "holding", valueUsd: h.valueUsd ? Number(h.valueUsd) : null, href: h.address === "native" ? undefined : `/asset/${h.chain}/${h.address}` });
     edges.push({ from: "wallet", to: hid, label: h.valueUsd ? fmtUsd(h.valueUsd, { compact: true }) : "unpriced" });
     if (v?.underlying) {
       const uid = `u:${v.underlying.symbol}`;

@@ -59,7 +59,7 @@ export function IntentEngine({ address }: { address: string }) {
             ) : null}
             {r.parse.errors.length > 0 && <ul className="mt-2 space-y-0.5 text-[12px] text-danger" aria-label="Parse errors">{r.parse.errors.map((e) => <li key={e}>✗ {e}</li>)}</ul>}
             {r.parse.notes.map((n) => <p key={n} className="mt-2 text-[12px] text-amber">{n}</p>)}
-            {r.parse.unrecognised.length > 0 && <p className="mt-2 text-[12px] text-amber">Not understood (ignored): {r.parse.unrecognised.map((u) => `“${u}”`).join(", ")}</p>}
+            {r.parse.unrecognised.length > 0 && <p className="mt-2 text-[12px] text-amber">Not understood (no plan generated): {r.parse.unrecognised.map((u) => `“${u}”`).join(", ")}</p>}
             {sol && <p className="mt-3 text-[12.5px]">Effective target <span className="num font-medium">HF ≥ {sol.target.hf}</span> <span className="text-faint">— binding: {sol.target.binding}</span></p>}
             {sol?.notes.map((n) => <p key={n} className="mt-1 text-[12px] text-amber">{n}</p>)}
           </div>

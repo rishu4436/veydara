@@ -39,6 +39,16 @@ describe("indicator engine", () => {
     expect(m.signal[33]).not.toBeNull();
     expect(m.histogram[40]).toBeCloseTo(m.macd[40]! - m.signal[40]!, 10);
   });
+  it("matches closed-form EMA20/50 and MACD on a linear series", () => {
+    // For a linear sequence, SMA-seeded EMA has a constant (period−1)/2 sample lag.
+    const close = Array.from({ length: 70 }, (_, i) => 100 + 2 * i);
+    expect(ema(close, 20).at(-1)).toBeCloseTo(238 - 19, 10);
+    expect(ema(close, 50).at(-1)).toBeCloseTo(238 - 49, 10);
+    const m = macd(close);
+    expect(m.macd.at(-1)).toBeCloseTo(25 - 11, 10);
+    expect(m.signal.at(-1)).toBeCloseTo(14, 10);
+    expect(m.histogram.at(-1)).toBeCloseTo(0, 10);
+  });
   it("ATR on constant-range candles equals that range", () => {
     const c: Candle[] = Array.from({ length: 20 }, (_, i) => ({ openTime: i, closeTime: i + 1, open: 10, high: 11, low: 9, close: 10, volume: 1, closed: true }));
     expect(atr(c, 14)[13]).toBe(2);

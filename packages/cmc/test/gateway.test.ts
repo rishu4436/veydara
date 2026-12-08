@@ -131,3 +131,71 @@ describe("CmcGateway", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("CMC failure handling", () => {
+  const feature = { feature: "test" };
+  const params = { id: "1027" };
+
+  it.each([[400, 0, "CMC_BAD_REQUEST"], [401, 1002, "CMC_KEY_MISSING"], [403, 1006, "CMC_PLAN_FORBIDDEN"], [500, 0, "CMC_UPSTREAM"]])("classifies HTTP %s and never returns provider error text", async (status, errorCode, expected) => {
+    const diagnostic = "arbitrary provider diagnostic; not public";
+    const f = vi.fn(async () => jsonResponse({ status: { timestamp: "x", error_code: errorCode, error_message: diagnostic, credit_count: 0 } }, status));
+    const g = new CmcGateway({ apiKey: "fake-key", fetchImpl: f });
+    const result = await g.request("cryptoQuotesLatestV3", params, feature);
+    expect(!result.ok && result.error.code).toBe(expected);
+    expect(JSON.stringify(result)).not.toContain(diagnostic);
+  });
+
+  it("honors Retry-After and increases backoff across consecutive rate caps", async () => {
+    let t = 0;
+    const f = vi.fn(async () => new Response(null, { status: 429, headers: { "Retry-After": "30" } }));
+    const g = new CmcGateway({ apiKey: "fake-key", fetchImpl: f, now: () => t });
+    await g.request("cryptoQuotesLatestV3", params, feature);
+    t = 29_999;
+    await g.request("cryptoQuotesLatestV3", params, feature);
+    expect(f).toHaveBeenCalledTimes(1);
+    t = 30_001;
+    await g.request("cryptoQuotesLatestV3", params, feature);
+    t += 39_999;
+    await g.request("cryptoQuotesLatestV3", params, feature);
+    expect(f).toHaveBeenCalledTimes(2);
+    t += 2;
+    await g.request("cryptoQuotesLatestV3", params, feature);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it("distinguishes a credit cap from transient 429 and suppresses other endpoints", async () => {
+    const f = vi.fn(async () => jsonResponse({ status: { timestamp: "x", error_code: 1010, credit_count: 0 } }, 429));
+    const g = new CmcGateway({ apiKey: "fake-key", fetchImpl: f });
+    for (const endpoint of ["cryptoQuotesLatestV3", "rwaQuotesLatest"] as const) {
+      const result = await g.request(endpoint, params, feature);
+      expect(!result.ok && result.error.code).toBe("CMC_CREDITS_EXHAUSTED");
+    }
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("aborts a stalled body after headers within the same upstream deadline", async () => {
+    let aborted = false;
+    const f = vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => new Response(new ReadableStream({
+      start(controller) {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+          controller.error(new DOMException("Mock body aborted", "AbortError"));
+        });
+      },
+    })));
+    const g = new CmcGateway({ apiKey: "fake-key", fetchImpl: f, timeoutMs: 15 });
+    const result = await g.request("cryptoQuotesLatestV3", params, feature);
+    expect(aborted).toBe(true);
+    expect(!result.ok && result.error.message).toBe("CMC request timed out.");
+  }, 500);
+
+  it("opens the circuit for repeated empty or malformed success responses", async () => {
+    const f = vi.fn().mockResolvedValueOnce(new Response("")).mockResolvedValueOnce(new Response("not JSON"));
+    const g = new CmcGateway({ apiKey: "fake-key", fetchImpl: f, circuitThreshold: 2 });
+    for (let i = 0; i < 3; i++) {
+      const result = await g.request("cryptoQuotesLatestV3", params, feature);
+      expect(!result.ok && result.error.code).toBe(i < 2 ? "CMC_SCHEMA_MISMATCH" : "CIRCUIT_OPEN");
+    }
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+});

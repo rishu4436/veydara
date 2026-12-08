@@ -82,8 +82,11 @@ test("SIWE sign-in, multi-wallet proof, intent engine, Kamino and honest signing
   await page.goto(`/strategies?address=${WALLET}`);
   await page.getByLabel("Describe your goal").fill("borrow max usdc, survive a 40% drop, keep hf above 1.5, buy a boat");
   await page.getByRole("button", { name: /Parse → constrain → solve/ }).click();
+  await expect(page.getByText(/Not understood \(no plan generated\): “buy a boat”/)).toBeVisible();
+  await expect(page.getByTestId("intent-outcome")).toHaveCount(0);
+  await page.getByLabel("Describe your goal").fill("borrow max usdc, survive a 40% drop, keep hf above 1.5");
+  await page.getByRole("button", { name: /Parse → constrain → solve/ }).click();
   await expect(page.getByTestId("intent-outcome")).toHaveText("solved");
-  await expect(page.getByText(/Not understood \(ignored\): “buy a boat”/)).toBeVisible();
   await expect(page.getByText(/HF ≥ 1\.6667/).first()).toBeVisible();
   await expect(page.getByRole("table", { name: "Constrained solver arena" }).getByText("chosen")).toBeVisible();
   await page.getByLabel("Describe your goal").fill("survive a 95% crash");
@@ -99,4 +102,12 @@ test("SIWE sign-in, multi-wallet proof, intent engine, Kamino and honest signing
   // Proof Center lists the intent solve; persisted policies survive for the signed-in user.
   await page.goto("/proof");
   await expect(page.getByRole("region", { name: "Intent solves" }).getByText("solved").first()).toBeVisible();
+  const proof = await page.request.get("/api/proof/records");
+  expect(proof.ok()).toBe(true);
+  expect(proof.headers()["cache-control"]).toContain("no-store");
+  const session = await page.request.get("/api/auth/session").then((r) => r.json());
+  expect(session.authenticated).toBe(true);
+  const records = await proof.json();
+  expect(records.viewer).toBe(session.userId);
+  expect(records.intents.some((r: { outcome: string }) => r.outcome === "solved")).toBe(true);
 });

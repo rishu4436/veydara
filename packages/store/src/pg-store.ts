@@ -110,8 +110,9 @@ export class PgStore implements Store {
     await this.db.insert(s.proofs).values(v).onConflictDoUpdate({ target: s.proofs.id, set: { outcome: v.outcome, record: v.record } });
   }
 
-  async listProofs(limit: number): Promise<ProofRow[]> {
-    return (await this.db.select().from(s.proofs).orderBy(desc(s.proofs.createdAt)).limit(limit)).map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
+  async listUserProofs(userId: string, kind: string, limit: number): Promise<ProofRow[]> {
+    if (!userId) return [];
+    return (await this.db.select().from(s.proofs).where(and(eq(s.proofs.userId, userId), eq(s.proofs.kind, kind))).orderBy(desc(s.proofs.createdAt)).limit(limit)).map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
   }
 
   async appendLedger(rows: LedgerRow[]) {

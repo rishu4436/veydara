@@ -58,6 +58,21 @@ for (const [name, make] of [["postgres (PGlite + committed migrations)", pg], ["
       expect(await s.getSession("h2", now)).toBeNull();
     });
 
+    it("lists saved proof per signed-in owner and kind before applying the limit", async () => {
+      const s = await make();
+      await s.createUser("owner-a");
+      await s.createUser("owner-b");
+      const record = { label: "FIXTURE", outcome: "solved", account: null, record: {} };
+      await s.saveProof({ ...record, id: "a-intent", kind: "intent-solve", userId: "owner-a", createdAt: "2026-11-21T10:00:00.000Z" });
+      await s.saveProof({ ...record, id: "b-intent", kind: "intent-solve", userId: "owner-b", createdAt: "2026-11-21T11:00:00.000Z" });
+      await s.saveProof({ ...record, id: "a-fork", kind: "fork-execution", userId: "owner-a", createdAt: "2026-11-21T12:00:00.000Z" });
+      await s.saveProof({ ...record, id: "unsaved-owner", kind: "intent-solve", userId: null, createdAt: "2026-11-21T13:00:00.000Z" });
+      expect((await s.listUserProofs("owner-a", "intent-solve", 1)).map((r) => r.id)).toEqual(["a-intent"]);
+      expect((await s.listUserProofs("owner-b", "intent-solve", 1)).map((r) => r.id)).toEqual(["b-intent"]);
+      expect((await s.listUserProofs("owner-a", "fork-execution", 1)).map((r) => r.id)).toEqual(["a-fork"]);
+      expect(await s.listUserProofs("", "intent-solve", 1)).toEqual([]);
+    });
+
     it("policies, alerts (dedupe + ack), proofs and the credit ledger round-trip", async () => {
       const s = await make();
       await s.createUser("u1");
@@ -72,7 +87,7 @@ for (const [name, make] of [["postgres (PGlite + committed migrations)", pg], ["
       expect((await s.listAlerts("u1")).find((a) => a.alertKey === "p-hf:0x1")).toMatchObject({ status: "acked", payload: { v: 2 } });
       await s.saveProof({ id: "r1", kind: "fork-execution", label: "FORK", outcome: "executed", account: "0x1", userId: null, createdAt: "2026-11-21T10:00:00.000Z", record: { a: 1 } });
       await s.saveProof({ id: "r2", kind: "intent-solve", label: "LIVE-READ", outcome: "solved", account: null, userId: "u1", createdAt: "2026-11-21T11:00:00.000Z", record: { b: 2 } });
-      expect((await s.listProofs(10)).map((p) => p.id)).toEqual(["r2", "r1"]);
+      expect((await s.listUserProofs("u1", "intent-solve", 10)).map((p) => p.id)).toEqual(["r2"]);
       await s.appendLedger([{ at: new Date().toISOString(), endpoint: "/v1/x", mode: "keyless", feature: "f", outcome: "miss", httpStatus: 200, expectedCredits: 1, actualCredits: 1 }]);
       expect((await s.listLedger(5))[0]).toMatchObject({ endpoint: "/v1/x", expectedCredits: 1, actualCredits: 1 });
     });

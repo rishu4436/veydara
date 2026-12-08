@@ -17,15 +17,29 @@ export interface Candle {
 export type Series = (number | null)[];
 
 export function completeCandles(c: Candle[]): Candle[] {
-  const sorted = [...c].sort((a, b) => a.openTime - b.openTime);
-  return sorted.filter((x) => x.closed && [x.open, x.high, x.low, x.close].every(Number.isFinite) && x.high >= x.low);
+  const byTime = new Map<number, Candle | null>();
+  for (const x of c) {
+    if (!x.closed || !Number.isSafeInteger(x.openTime) || !Number.isSafeInteger(x.closeTime)
+      || x.openTime < 0 || x.closeTime <= x.openTime
+      || ![x.open, x.high, x.low, x.close].every(p => Number.isFinite(p) && p > 0)
+      || x.high < Math.max(x.open, x.close) || x.low > Math.min(x.open, x.close)) continue;
+    const normalized = x.volume == null || !Number.isFinite(x.volume) || x.volume < 0 ? { ...x, volume: null } : x;
+    const previous = byTime.get(x.openTime);
+    if (previous === undefined) byTime.set(x.openTime, normalized);
+    else if (previous && (previous.closeTime !== x.closeTime || previous.open !== x.open || previous.high !== x.high
+      || previous.low !== x.low || previous.close !== x.close || previous.volume !== normalized.volume)) {
+      // Conflicting observations for the same candle have no authoritative winner.
+      byTime.set(x.openTime, null);
+    }
+  }
+  return [...byTime.values()].filter((x): x is Candle => x !== null).sort((a, b) => a.openTime - b.openTime);
 }
 
-/** Detect gaps larger than `factor` × the median spacing (e.g. weekends for 24/5 RWAs). */
-export function detectGaps(c: Candle[], factor = 1.5): { index: number; gapMs: number }[] {
-  if (c.length < 3) return [];
+/** Detect missing periods relative to the requested interval, or infer spacing if unavailable. */
+export function detectGaps(c: Candle[], factor = 1.5, expectedIntervalMs?: number): { index: number; gapMs: number }[] {
+  if (c.length < (expectedIntervalMs === undefined ? 3 : 2)) return [];
   const d = c.slice(1).map((x, i) => x.openTime - c[i]!.openTime);
-  const med = [...d].sort((a, b) => a - b)[Math.floor(d.length / 2)]!;
+  const med = expectedIntervalMs ?? [...d].sort((a, b) => a - b)[Math.floor(d.length / 2)]!;
   return d.flatMap((g, i) => (g > med * factor ? [{ index: i + 1, gapMs: g }] : []));
 }
 
@@ -48,7 +62,7 @@ export const INTERVAL_MS: Record<string, number> = { "15min": 900_000, "1h": 3_6
  */
 export function fromCmcKlineRows(rows: (number | string | null)[][], intervalMs: number, nowMs = Date.now()): Candle[] {
   return rows.flatMap((r) => {
-    const [o, h, l, c, v, ts] = r.map((x) => (x === null || x === undefined ? NaN : Number(x)));
+    const [o, h, l, c, v, ts] = r.map((x) => (x === null || x === undefined || (typeof x === "string" && x.trim() === "") ? NaN : Number(x)));
     if (![o, h, l, c, ts].every((x) => Number.isFinite(x))) return [];
     const openTime = ts! < 1e12 ? ts! * 1000 : ts!;
     const closeTime = openTime + intervalMs;

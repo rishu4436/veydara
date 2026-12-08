@@ -22,7 +22,11 @@ export function useSiwe() {
   const { address, chainId } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const qc = useQueryClient();
-  const done = () => qc.invalidateQueries({ queryKey: ["session"] });
+  const done = async () => {
+    await qc.cancelQueries({ queryKey: ["proof-records"] });
+    qc.removeQueries({ queryKey: ["proof-records"] });
+    await qc.invalidateQueries({ queryKey: ["session"] });
+  };
   const signIn = useMutation({
     mutationFn: async (link: boolean) => {
       if (!address) throw new Error("Connect a wallet first.");

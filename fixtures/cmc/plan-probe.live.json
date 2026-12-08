@@ -153,7 +153,7 @@
    "accessible": true
   },
   {
-   "name": "dex-token-nvdac",
+   "name": "dex-token-oracle-address-legacy",
    "path": "/v1/dex/token",
    "params": {
     "platform": "base",

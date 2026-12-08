@@ -39,7 +39,7 @@ export function solanaRpc(url = DEFAULT_SOLANA_RPC, fetchImpl: typeof fetch = fe
   return async (method, params) => {
     const res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
     const j = (await res.json().catch(() => null)) as { result?: unknown; error?: { message: string } } | null;
-    if (!res.ok || !j || j.error) throw new VeydaraError("RPC_UNAVAILABLE", `Solana RPC ${method} failed: ${j?.error?.message ?? res.status}`);
+    if (!res.ok || !j || j.error) throw new VeydaraError("RPC_UNAVAILABLE", "The Solana RPC provider is unavailable.");
     return j.result;
   };
 }

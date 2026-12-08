@@ -14,12 +14,12 @@ export default function OverviewPage() {
       {active ? (
         <Holdings wallet={active} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-          <section className="card p-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <section className="card min-w-0 p-4 sm:p-6">
             <p className="eyebrow mb-3">Connect</p>
             <ConnectOptions />
           </section>
-          <section className="card p-6">
+          <section className="card min-w-0 p-4 sm:p-6">
             <WatchForm />
             <div className="mt-6 border-t border-line pt-4 text-[12px] leading-5 text-muted">
               <p className="mb-1 text-fg">What happens on connect</p>

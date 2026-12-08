@@ -6,53 +6,74 @@
  */
 import { useSyncExternalStore } from "react";
 import { authFetch } from "./auth-fetch";
+import { useSession } from "./session";
 import { DEFAULT_POLICIES, type Alert, type Policy } from "@veydara/protocols";
 
 export interface InboxAlert extends Alert { firstSeen: string; lastSeen: string; acked: boolean; active: boolean }
 interface State { watch: string[]; policies: Policy[]; inbox: InboxAlert[] }
-const KEY = "veydara.guardian.v1";
+const PREFIX = "veydara.guardian.v2";
 const empty: State = { watch: [], policies: DEFAULT_POLICIES, inbox: [] };
-let cache: State | null = null;
+const cached = new Map<string, State>();
 const subs = new Set<() => void>();
+const storageKey = (userId: string | null) => userId ? `${PREFIX}.user.${userId}` : `${PREFIX}.guest`;
+const notify = () => subs.forEach((f) => f());
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+let viewer: string | null = null;
+let generation = 0;
+let serverSync = false;
 
-function read(): State {
-  if (cache) return cache;
+function readFor(userId: string | null): State {
   if (typeof window === "undefined") return empty;
+  const key = storageKey(userId);
+  const state = cached.get(key);
+  if (state) return state;
+  let next: State;
   try {
-    const j = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<State> | null;
-    cache = { watch: j?.watch ?? [], policies: (j?.policies ?? DEFAULT_POLICIES).map((p) => ({ ...p, mode: "monitor" as const })), inbox: j?.inbox ?? [] };
+    const j = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<State> | null;
+    next = { watch: j?.watch ?? [], policies: (j?.policies ?? DEFAULT_POLICIES).map((p) => ({ ...p, mode: "monitor" as const })), inbox: j?.inbox ?? [] };
   } catch {
-    cache = empty;
+    next = empty;
   }
-  return cache;
+  cached.set(key, next);
+  return next;
 }
+const read = () => readFor(viewer);
+
 function write(s: State) {
-  cache = s;
-  localStorage.setItem(KEY, JSON.stringify(s));
-  subs.forEach((f) => f());
+  const key = storageKey(viewer);
+  cached.set(key, s);
+  try { localStorage.setItem(key, JSON.stringify(s)); } catch { /* storage may be disabled */ }
+  notify();
 }
-if (typeof window !== "undefined") window.addEventListener("storage", (e) => { if (e.key === KEY) { cache = null; subs.forEach((f) => f()); } });
+if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
+  if (e.key?.startsWith(PREFIX + ".")) { cached.delete(e.key); notify(); }
+});
 
 export function useGuardian(): State {
-  return useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), read, () => empty);
+  const session = useSession();
+  const userId = session.data?.userId ?? null;
+  return useSyncExternalStore(subscribe, () => readFor(userId), () => empty);
 }
 
-let serverSync = false;
 const push = (url: string, method: string, body: unknown) => {
-  if (serverSync) authFetch(url, { method, body }).catch(() => null);
+  if (serverSync && viewer) authFetch(url, { method, body, viewer }).catch(() => null);
 };
 
 export const guardian = {
-  /** Called once a SIWE session is known: pull server policies (if any), then mirror changes. */
-  async attachServer(enabled: boolean) {
-    serverSync = enabled;
-    if (!enabled) return;
+  /** Scope browser state and writes to the current SIWE account. Never import previous/guest state. */
+  async attachServer(userId: string | null) {
+    const epoch = ++generation;
+    viewer = userId;
+    serverSync = false;
+    notify();
+    if (!userId) return;
     try {
-      const r = await authFetch<{ policies: Policy[]; stored: boolean }>("/api/guardian/policies");
+      const r = await authFetch<{ policies: Policy[]; stored: boolean }>("/api/guardian/policies", { viewer: userId });
+      if (generation !== epoch) return;
       if (r.stored) write({ ...read(), policies: r.policies.map((p) => ({ ...p, mode: "monitor" })) });
-      else push("/api/guardian/policies", "PUT", { policies: read().policies });
+      serverSync = true;
     } catch {
-      serverSync = false;
+      // Keep this account's browser-local state; do not sync after a failed attach.
     }
   },
   setWatch(watch: string[]) { write({ ...read(), watch: [...new Set(watch.map((a) => a.trim()).filter(Boolean))].slice(0, 5) }); },

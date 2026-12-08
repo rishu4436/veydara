@@ -39,12 +39,14 @@ export function rsi(closes: number[], period = 14): Series {
   }
   let ag = gain / period;
   let al = loss / period;
-  out[period] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  // With neither gains nor losses, report a neutral RSI rather than an overbought signal.
+  const value = () => al === 0 ? (ag === 0 ? 50 : 100) : 100 - 100 / (1 + ag / al);
+  out[period] = value();
   for (let i = period + 1; i < closes.length; i++) {
     const d = closes[i]! - closes[i - 1]!;
     ag = (ag * (period - 1) + Math.max(d, 0)) / period;
     al = (al * (period - 1) + Math.max(-d, 0)) / period;
-    out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    out[i] = value();
   }
   return out;
 }

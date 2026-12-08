@@ -55,10 +55,7 @@ interface NegativeEntry {
 }
 
 export function paramsKey(params: Record<string, string>): string {
-  return Object.keys(params)
-    .sort()
-    .map((k) => `${k}=${params[k]}`)
-    .join("&");
+  return new URLSearchParams(Object.keys(params).sort().map(k => [k, params[k]!])).toString();
 }
 
 export class CmcGateway {
@@ -68,6 +65,7 @@ export class CmcGateway {
   private readonly inflight = new Map<string, Promise<GatewayResult<unknown>>>();
   private failures = 0;
   private circuitOpenUntil = 0;
+  private rateFailures: Record<"pro" | "keyless", number> = { pro: 0, keyless: 0 };
   private backoffUntil: Record<"pro" | "keyless", number> = { pro: 0, keyless: 0 };
   /** Set when CMC answers 402 / error 1004 ("subscription plan has expired"): pro mode is suspended for every endpoint. */
   private proSuspended: { until: number; message: string; httpStatus?: number; cmcErrorCode?: string } | null = null;
@@ -137,8 +135,8 @@ export class CmcGateway {
       return fail("CMC_KEY_MISSING", `CMC_API_KEY is not configured; ${def.path} requires an API key (no keyless access).`, "blocked");
     }
 
-    const neg = this.negative.get(key) ?? this.negative.get(`${endpoint}?*`);
-    if (neg && neg.until > now) return fail(neg.code, neg.message, "negative", neg);
+    const neg = [this.negative.get(`${mode}:${key}`), this.negative.get(`${mode}:${endpoint}?*`), this.negative.get(`${mode}:quota`)].find(entry => entry && entry.until > now);
+    if (neg) return fail(neg.code, neg.message, "negative", neg);
 
     const cached = this.cache.get(key);
     if (cached && !ro.revalidate && now - cached.fetchedAt <= def.ttlMs) {
@@ -172,7 +170,7 @@ export class CmcGateway {
       return {
         ok: true,
         data: cached.data as EndpointData<E>,
-        provenance: { ...failure.provenance, freshness: "stale", coverage: "complete", fetchedAt: new Date(cached.fetchedAt).toISOString(), observedAt: cached.observedAt },
+        provenance: { ...failure.provenance, source: cached.mode === "pro" ? "cmc-pro" : "cmc-keyless", freshness: "stale", coverage: "complete", fetchedAt: new Date(cached.fetchedAt).toISOString(), observedAt: cached.observedAt },
         cache: "stale",
       };
     }
@@ -225,58 +223,69 @@ export class CmcGateway {
 
     let res: Response;
     let body: unknown;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), this.opts.timeoutMs ?? 12_000);
     try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), this.opts.timeoutMs ?? 12_000);
+      res = await this.fetchImpl(url, { headers, signal: ctrl.signal, cache: "no-store", redirect: "error" });
       try {
-        res = await this.fetchImpl(url, { headers, signal: ctrl.signal, cache: "no-store" });
-      } finally {
-        clearTimeout(t);
+        body = await res.json();
+      } catch (e) {
+        // Preserve the timeout if headers arrived but the response body stalled.
+        if (ctrl.signal.aborted || !(e instanceof SyntaxError)) throw e;
+        body = null;
       }
-      body = await res.json().catch(() => null);
-    } catch (e) {
+    } catch {
       this.noteFailure();
       record("miss", { errorCode: "CMC_UPSTREAM" });
-      return failWith("CMC_UPSTREAM", `Network error calling CMC: ${(e as Error).message}`);
+      return failWith("CMC_UPSTREAM", ctrl.signal.aborted ? "CMC request timed out." : "CMC request failed before a response could be read.");
+    } finally {
+      clearTimeout(t);
     }
 
     const env = ErrorEnvelopeSchema.safeParse(body);
-    const cmcCode = env.success ? String(env.data.status.error_code) : undefined;
-    const cmcMsg = env.success ? (env.data.status.error_message ?? "") : "";
+    const rawCode = env.success ? String(env.data.status.error_code) : "";
+    const cmcCode = /^\d{1,8}$/.test(rawCode) ? rawCode : undefined;
     const actual = env.success ? env.data.status.credit_count : undefined;
 
-    if (!res.ok || (cmcCode && cmcCode !== "0")) {
+    if (!res.ok || (env.success && rawCode !== "0")) {
       const status = res.status;
       let code: VeydaraErrorCode = "CMC_UPSTREAM";
       if (status === 402 || cmcCode === "1004") code = "CMC_PLAN_EXPIRED";
       else if (cmcCode === "1002" || cmcCode === "1001" || status === 401) code = "CMC_KEY_MISSING";
-      else if (cmcCode === "1022" || cmcCode === "1008" || cmcCode === "1009" || status === 429) code = "CMC_RATE_LIMITED";
-      else if (cmcCode === "1010" || cmcCode === "1011" || cmcCode === "1012") code = "CMC_CREDITS_EXHAUSTED";
+      else if (cmcCode === "1009" || cmcCode === "1010") code = "CMC_CREDITS_EXHAUSTED";
+      else if (cmcCode === "1022" || cmcCode === "1008" || cmcCode === "1011" || status === 429) code = "CMC_RATE_LIMITED";
       else if (status === 403 || cmcCode === "1005" || cmcCode === "1006" || cmcCode === "1007" || cmcCode === "1014") code = "CMC_PLAN_FORBIDDEN";
       else if (status === 400) code = "CMC_BAD_REQUEST";
+      // Provider error text is neither a stable API nor safe to return to clients.
+      const message = code === "CMC_PLAN_EXPIRED" ? "CMC subscription plan expired."
+        : code === "CMC_CREDITS_EXHAUSTED" ? "CMC API credit allowance exhausted."
+        : `CMC request rejected (HTTP ${status}).`;
       record("miss", { httpStatus: status, actual, errorCode: code });
 
       if (code === "CMC_PLAN_EXPIRED" && mode === "pro") {
         // Suspend pro mode for all endpoints (re-checked after 15 min) and transparently
         // retry once through the documented keyless API when this endpoint supports it.
-        this.proSuspended = { until: this.now() + 15 * 60_000, message: cmcMsg || `HTTP ${status}`, httpStatus: status, cmcErrorCode: cmcCode };
+        this.proSuspended = { until: this.now() + 15 * 60_000, message, httpStatus: status, cmcErrorCode: cmcCode };
         if (def.keyless && this.opts.allowKeyless !== false) {
           return this.fetchUpstream(endpoint, params, { ...ro, feature: `${ro.feature} (keyless fallback: pro plan expired)` }, "keyless", key, pk, expected, baseProv);
         }
       } else if (code === "CMC_RATE_LIMITED") {
-        // Exponential-ish backoff; keyless pool is shared by IP so back off longer.
-        this.backoffUntil[mode] = this.now() + (mode === "keyless" ? 60_000 : 20_000);
+        const seconds = res.headers.get("retry-after");
+        const retryAfter = seconds == null ? 0 : /^\d+$/.test(seconds) ? Number(seconds) * 1000 : Date.parse(seconds) - this.now();
+        const base = mode === "keyless" || cmcCode === "1008" ? 60_000 : 20_000;
+        const exponent = Math.min(this.rateFailures[mode]++, 5);
+        this.backoffUntil[mode] = this.now() + Math.min(15 * 60_000, Math.max(base * 2 ** exponent, Number.isFinite(retryAfter) ? retryAfter : 0));
       } else if (code === "CMC_PLAN_FORBIDDEN" || code === "CMC_KEY_MISSING") {
         // Negative-cache plan gating so a 403 is not hammered (spec §3.3).
-        this.negative.set(key, { until: this.now() + 60 * 60_000, code, message: cmcMsg || `HTTP ${status}`, httpStatus: status, cmcErrorCode: cmcCode });
+        this.negative.set(`${mode}:${key}`, { until: this.now() + 60 * 60_000, code, message, httpStatus: status, cmcErrorCode: cmcCode });
       } else if (code === "CMC_CREDITS_EXHAUSTED") {
-        this.negative.set(`${endpoint}?*`, { until: this.now() + 30 * 60_000, code, message: cmcMsg, httpStatus: status, cmcErrorCode: cmcCode });
+        this.negative.set(`${mode}:quota`, { until: this.now() + 30 * 60_000, code, message, httpStatus: status, cmcErrorCode: cmcCode });
       } else if (code === "CMC_BAD_REQUEST") {
-        this.negative.set(key, { until: this.now() + 10 * 60_000, code, message: cmcMsg, httpStatus: status, cmcErrorCode: cmcCode });
+        this.negative.set(`${mode}:${key}`, { until: this.now() + 10 * 60_000, code, message, httpStatus: status, cmcErrorCode: cmcCode });
       } else {
         this.noteFailure();
       }
-      const failure = failWith(code, cmcMsg || `CMC HTTP ${status}`, status, cmcCode);
+      const failure = failWith(code, message, status, cmcCode);
       if (failure.ok === false && failure.stale) {
         // stale-while-error is surfaced explicitly to the caller; never silently "live"
         return failure;
@@ -286,11 +295,13 @@ export class CmcGateway {
 
     const parsed = def.schema.safeParse(body);
     if (!parsed.success) {
+      this.noteFailure();
       record("miss", { httpStatus: res.status, actual, errorCode: "CMC_SCHEMA_MISMATCH" });
-      return failWith("CMC_SCHEMA_MISMATCH", `Response for ${def.path} did not match the expected schema: ${parsed.error.issues.slice(0, 3).map((i) => i.path.join(".") + " " + i.message).join("; ")}`, res.status);
+      return failWith("CMC_SCHEMA_MISMATCH", `Response for ${def.path} did not match the expected schema.`, res.status);
     }
 
     this.failures = 0;
+    this.rateFailures[mode] = 0;
     const fetchedAt = this.now();
     const observedAt = env.success ? env.data.status.timestamp : null;
     this.cache.set(key, { data: parsed.data, fetchedAt, observedAt, mode, creditCount: actual });
