@@ -27,6 +27,7 @@ export interface StoreInfo { kind: "postgres" | "json"; durable: boolean; detail
 /** Persistence port. Two adapters: Postgres (Drizzle) and a local JSON file fallback. */
 export interface Store {
   info(): StoreInfo;
+  takeApiBudget?(route: string, slot: number, limit: number): Promise<boolean>;
   createNonce(nonce: string, expiresAt: Date): Promise<void>;
   /** Single use: returns true exactly once for an unexpired, unused nonce. */
   consumeNonce(nonce: string, now: Date): Promise<boolean>;

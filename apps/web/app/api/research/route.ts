@@ -13,7 +13,7 @@ const HORIZONS: { horizon: string; interval: KlineInterval; limit: number }[] = 
 
 /** Multi-horizon deterministic read with per-horizon sources. Facts, not advice. */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "research", 8);
+  const limited = await rateLimit(req, "research", 8);
   if (limited) return limited;
   const p = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "chain and address required" } }, { status: 400 });

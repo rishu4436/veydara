@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const Q = z.object({ symbol: z.string().regex(/^[A-Za-z0-9]{1,10}$/) });
 
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "rwa", 20);
+  const limited = await rateLimit(req, "rwa", 20);
   if (limited) return limited;
   const p = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "symbol required" } }, { status: 400 });

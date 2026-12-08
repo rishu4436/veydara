@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { isAddress } from "viem";
 import { DEFAULT_POLICIES } from "@veydara/protocols";
@@ -10,9 +11,11 @@ const B = z.object({ addresses: z.array(z.string().refine((a) => isAddress(a, { 
 
 /** Risk radar + monitor-only alert evaluation. Policies can only be "monitor" — no action mode exists. */
 export async function POST(req: Request) {
-  const limited = rateLimit(req, "guardian-radar", 12);
+  const limited = await rateLimit(req, "guardian-radar", 12);
   if (limited) return limited;
-  const p = B.safeParse(await req.json().catch(() => null));
+  const parsedBody = await readBoundedJson(req, 16 * 1024);
+  if ("error" in parsedBody) return parsedBody.error;
+  const p = B.safeParse(parsedBody.data);
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: p.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") } }, { status: 400 });
   const policies = p.data.policies ?? DEFAULT_POLICIES;
   const results = await Promise.all(p.data.addresses.map((a) => radarFor(a, policies).then((r) => ({ status: "ok" as const, ...r })).catch((e) => ({ status: "unavailable" as const, address: a, reason: (e as Error).message.slice(0, 200) }))));

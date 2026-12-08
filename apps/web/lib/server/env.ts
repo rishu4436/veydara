@@ -17,6 +17,7 @@ const EnvSchema = z.object({
   VEYDARA_DATA_FILE: z.string().optional(),
   /** Public origin used to check SIWE `domain`/`uri` when behind a proxy (e.g. https://veydara.vercel.app). */
   VEYDARA_PUBLIC_ORIGIN: z.url().optional(),
+  VEYDARA_RATE_LIMIT_KEY: z.string().min(32).optional(),
   VERCEL: z.string().optional(),
 });
 

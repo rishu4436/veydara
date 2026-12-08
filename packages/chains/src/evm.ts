@@ -3,11 +3,12 @@ import { base } from "viem/chains";
 import { VeydaraError, formatUnitsSafe, type Provenance } from "@veydara/domain";
 import { BASE_NATIVE, BASE_TOKENS } from "./registry";
 import { classifyToken, type IdentityVerdict } from "./identity";
+import { withPinnedBaseReadRetries } from "./pinned-base-transport";
 
 export const DEFAULT_BASE_RPC = "https://mainnet.base.org";
 
 export function makeBaseClient(rpcUrl?: string): PublicClient {
-  return createPublicClient({ chain: base, transport: http(rpcUrl || DEFAULT_BASE_RPC, { timeout: 12_000, retryCount: 1 }) }) as PublicClient;
+  return createPublicClient({ chain: base, transport: withPinnedBaseReadRetries(http(rpcUrl || DEFAULT_BASE_RPC, { timeout: 12_000, retryCount: 1 })) }) as PublicClient;
 }
 
 export function normalizeEvmAddress(input: string): `0x${string}` {

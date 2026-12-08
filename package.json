@@ -43,7 +43,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
     "viem": "^2.58.4",
-    "vitest": "^3.2.4",
+    "vitest": "^4.1.12",
     "@veydara/store": "workspace:*",
     "@veydara/intent": "workspace:*",
     "@veydara/auth": "workspace:*",

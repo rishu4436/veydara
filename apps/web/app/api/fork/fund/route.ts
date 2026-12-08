@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { json, rateLimit, sameOrigin } from "@/lib/server/http";
 import { fundAccount } from "@/lib/server/fork";
@@ -8,9 +9,11 @@ const B = z.object({ account: z.string().regex(/^0x[0-9a-fA-F]{40}$/), symbol: z
 
 /** FORK ONLY: move existing token balance to an anvil test account (or a SIWE-proven wallet) by impersonating a holder inside the fork. */
 export async function POST(req: Request) {
-  const bad = sameOrigin(req) ?? rateLimit(req, "fork-fund", 10);
+  const bad = sameOrigin(req) ?? await rateLimit(req, "fork-fund", 10);
   if (bad) return bad;
-  const p = B.safeParse(await req.json().catch(() => null));
+  const parsedBody = await readBoundedJson(req, 8 * 1024);
+  if ("error" in parsedBody) return parsedBody.error;
+  const p = B.safeParse(parsedBody.data);
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: p.error.issues.map((i) => i.message).join("; ") } }, { status: 400 });
   try {
     return json({ status: "ok", funding: await fundAccount(p.data.account, p.data.symbol, p.data.amount, (await sessionWithWallets(req))?.wallets ?? []) });

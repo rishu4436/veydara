@@ -4,7 +4,7 @@ import { json, rateLimit } from "@/lib/server/http";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "aave-market", 30);
+  const limited = await rateLimit(req, "aave-market", 30);
   if (limited) return limited;
   try {
     return json({ market: await aaveMarket(), sources });

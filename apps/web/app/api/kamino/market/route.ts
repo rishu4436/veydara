@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 /** Kamino xStocks market (Solana), read-only via the official SDK. */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "kamino-market", 30);
+  const limited = await rateLimit(req, "kamino-market", 30);
   if (limited) return limited;
   try {
     return json({ market: await kaminoMarket() });

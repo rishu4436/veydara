@@ -13,7 +13,7 @@ const Q = z.object({
 
 /** Real CMC DEX K-line candles + deterministic indicators/zones, computed server-side on request. */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "ohlcv", 15);
+  const limited = await rateLimit(req, "ohlcv", 15);
   if (limited) return limited;
   const p = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "chain, address and interval (15min|1h|4h|1d|1w) required" } }, { status: 400 });

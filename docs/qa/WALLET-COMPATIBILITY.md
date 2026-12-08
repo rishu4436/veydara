@@ -1,0 +1,2 @@
+# Wallet coverage
+Base injected mock and dedicated fixture SIWE exercise our app integration, not MetaMask or Rabby compatibility. The Solana Wallet Standard path is retained; Phantom and Solflare extensions were not tested. Physical Android and iOS are pending. With an empty test wallet, check rejection, successful connection, account switch, reload, and disconnect; confirm the displayed address and private panels follow the active account. Do not import a production seed or send any transaction. Mainnet broadcasting stays disabled.

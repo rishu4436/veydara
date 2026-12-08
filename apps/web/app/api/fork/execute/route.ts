@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { json, rateLimit, sameOrigin } from "@/lib/server/http";
 import { execute } from "@/lib/server/fork";
@@ -7,9 +8,11 @@ const B = z.object({ previewId: z.uuid(), previewHash: z.string().regex(/^0x[0-9
 
 /** After explicit confirmation of a preview: freshness re-check → sign (anvil test key, chain 31337) → send to the LOCAL fork → receipts → reconcile → proof record. */
 export async function POST(req: Request) {
-  const bad = sameOrigin(req) ?? rateLimit(req, "fork-execute", 10);
+  const bad = sameOrigin(req) ?? await rateLimit(req, "fork-execute", 10);
   if (bad) return bad;
-  const p = B.safeParse(await req.json().catch(() => null));
+  const parsedBody = await readBoundedJson(req, 8 * 1024);
+  if ("error" in parsedBody) return parsedBody.error;
+  const p = B.safeParse(parsedBody.data);
   if (!p.success) return json({ error: { code: "BAD_REQUEST", message: "previewId and previewHash required" } }, { status: 400 });
   try {
     return json(await execute(p.data.previewId, p.data.previewHash));

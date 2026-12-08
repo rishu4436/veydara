@@ -3,7 +3,7 @@
  * and are generated with `pnpm --filter @veydara/store db:generate`.
  * Secrets are never stored: session and CSRF tokens are kept only as SHA-256 hashes.
  */
-import { bigserial, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigserial, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -96,3 +96,12 @@ export const creditLedger = pgTable(
   },
   (t) => [index("credit_ledger_at_idx").on(t.at)],
 );
+
+
+// Bounded shared budget: one row per fixed hash slot and route, reused each minute.
+export const apiBudgets = pgTable("api_budgets", {
+  route: text("route").notNull(),
+  slot: integer("slot").notNull(),
+  minute: integer("minute").notNull(),
+  hits: integer("hits").notNull(),
+}, (t) => [primaryKey({ columns: [t.route, t.slot] })]);

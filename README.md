@@ -4,6 +4,8 @@
 
 **Live:** https://veydara-app.vercel.app (Vercel, functions in Singapore, Neon Postgres in AWS ap-southeast-1). Live Base/Solana reads, SIWE accounts and the intent engine work there. Fork Lab and wallet signing on the fork show as *Unavailable* because the anvil fork only runs locally. The CMC API key (`CMC_API_KEY`) is set in the Vercel project, so CMC data is served with the key.
 
+**Release evidence:** [previous verified production receipt](https://github.com/rishu4436/veydara/tree/qa/verified-release/docs/qa) and [hardening gate](docs/qa/FINAL-HARDENING-REPORT.md). Browser-extension compatibility and production transaction execution are not inferred from fixtures.
+
 Built for the **CoinMarketCap API Hackathon, Round 2 — Real World Assets track** (submissions close 9 Dec 2026, 23:59 UTC).
 
 ![Collateral Passport — NVDAc](docs/screenshots/passport-nvdac.png)
@@ -12,7 +14,7 @@ Built for the **CoinMarketCap API Hackathon, Round 2 — Real World Assets track
 
 ![Fork Lab — receipts on a local Base fork](docs/screenshots/fork-result.png)
 
-## What works today (verified 2026-11-21)
+## Product scope and verification
 
 | | |
 |---|---|
@@ -72,12 +74,14 @@ pnpm e2e                # Playwright: wallet → analysis → risk → simulatio
 
 ### Fork Lab (local only)
 ```bash
-curl -L https://foundry.paradigm.xyz | bash && foundryup   # anvil
-pnpm fork               # anvil --fork-url <public Base RPC> --chain-id 31337 on 127.0.0.1:8545, random anvil accounts
+## Install the official Base-compatible Anvil release and verify its checksum.
+ANVIL_BIN=/absolute/path/to/base-compatible-anvil FORK_BASE_MODE=1 FORK_BLOCK=60315121 pnpm fork
 pnpm start              # open /fork
 pnpm record:fork        # scripted lifecycle + blocked + revert drill → fixtures/fork/*.fork.json
 ```
 With your own wallet: sign in on `/account`, choose "My wallet (SIWE-proven)" in the Fork Lab and press *Switch / add VEYDARA fork (31337)*. `pnpm e2e:fork` runs that flow end to end with a generated test wallet.
+
+Stock Anvil cannot execute all Base-native B20 token reads. See the [pinned toolchain and fork evidence](docs/qa/FORK-EXECUTION-REPORT.md).
 
 The anvil signer refuses any RPC that is not loopback, any chain id other than 31337, and any account that anvil did not generate. Fork test keys stay in a 0600 file under `/tmp/veydara-fork/` (never printed, never committed). Fork tx hashes exist only on the local fork.
 

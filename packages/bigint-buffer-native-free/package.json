@@ -1,0 +1,10 @@
+{
+  "name": "@veydara/bigint-buffer-native-free",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./src/index.cjs",
+  "dependencies": {
+    "buffer": "^6.0.3"
+  }
+}

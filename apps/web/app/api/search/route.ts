@@ -13,7 +13,7 @@ const Q = z.object({ q: z.string().trim().min(1).max(64) });
  * Ticker matches across issuers are all returned — never collapsed to the first hit.
  */
 export async function GET(req: Request) {
-  const limited = rateLimit(req, "search", 40);
+  const limited = await rateLimit(req, "search", 40);
   if (limited) return limited;
   const parsed = Q.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!parsed.success) return json({ results: [], rwa: null });

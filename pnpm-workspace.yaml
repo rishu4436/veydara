@@ -12,3 +12,13 @@ overrides:
   # rpc-websockets (pulled in by @solana/web3.js via the Kamino SDK) require()s uuid; uuid 14 is ESM-only and
   # fails with ERR_REQUIRE_ESM on Vercel's Node runtime. 11.x ships CJS with the same v1 API it uses.
   "rpc-websockets>uuid": "^11.1.0"
+  # Keep patches within the selected major unless a compatibility test covers the upstream replacement.
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "ws@>=8.0.0 <8.23.0": "8.23.0"
+  "minimatch@>=11.0.6 <=11.0.9": "11.0.10"
+  # v5 drops the affected parsers; @solana/web3.js uses its browser JSON-RPC client entry.
+  "@solana/web3.js>jayson": "5.1.0"
+  "@coral-xyz/anchor>toml": "5.0.1"
+  # The shim retains the four unsigned codecs needed by @solana/buffer-layout-utils.
+  "@solana/buffer-layout-utils>bigint-buffer": "link:packages/bigint-buffer-native-free"
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"

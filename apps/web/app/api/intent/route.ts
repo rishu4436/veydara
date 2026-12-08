@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { PRESETS } from "@veydara/intent";
 import { currentSession, strictSameOrigin } from "@/lib/server/auth";
@@ -15,9 +16,11 @@ export async function GET() {
 
 /** Parse a goal deterministically into bounded constraints, then run the constrained Solver Arena. Read-only: nothing is signed. */
 export async function POST(req: Request) {
-  const bad = strictSameOrigin(req) ?? rateLimit(req, "intent", 20);
+  const bad = strictSameOrigin(req) ?? await rateLimit(req, "intent", 20);
   if (bad) return bad;
-  const b = B.safeParse(await req.json().catch(() => null));
+  const parsedBody = await readBoundedJson(req, 16 * 1024);
+  if ("error" in parsedBody) return parsedBody.error;
+  const b = B.safeParse(parsedBody.data);
   if (!b.success) return json({ error: { code: "BAD_REQUEST", message: b.error.issues.map((i) => i.message).join("; ") } }, { status: 400 });
   try {
     const session = await currentSession(req);

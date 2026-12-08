@@ -20,6 +20,7 @@ const accountsFile = join(dir, "anvil-accounts.json");
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const bin = [process.env.ANVIL_BIN, join(homedir(), ".foundry/bin/anvil"), "anvil"].find((b) => b && (b === "anvil" || existsSync(b)));
 const args = ["--fork-url", upstream, "--chain-id", "31337", "--host", "127.0.0.1", "--port", port, "--mnemonic-random", "--accounts", "5", "--config-out", accountsFile, "--silent"];
+if (process.env.FORK_BASE_MODE === "1") args.push("--base");
 if (process.env.FORK_BLOCK) args.push("--fork-block-number", process.env.FORK_BLOCK);
 const child = spawn(bin, args, { stdio: ["ignore", "inherit", "inherit"] });
 setTimeout(() => {

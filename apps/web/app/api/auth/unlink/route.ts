@@ -1,3 +1,4 @@
+import { readBoundedJson } from "@/lib/server/http-body";
 import { z } from "zod";
 import { requireAuth } from "@/lib/server/auth";
 import { errorResponse, json } from "@/lib/server/http";
@@ -11,7 +12,9 @@ export async function POST(req: Request) {
   try {
     const auth = await requireAuth(req, { csrf: true });
     if ("error" in auth) return auth.error;
-    const b = Body.safeParse(await req.json().catch(() => null));
+    const parsedBody = await readBoundedJson(req, 4 * 1024);
+    if ("error" in parsedBody) return parsedBody.error;
+    const b = Body.safeParse(parsedBody.data);
     if (!b.success) return json({ error: { code: "BAD_REQUEST", message: "address required" } }, { status: 400 });
     const st = store();
     const list = await st.listWallets(auth.session.userId);

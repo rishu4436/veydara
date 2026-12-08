@@ -16,6 +16,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (production and development)
+        run: |
+          pnpm audit --prod --audit-level low
+          pnpm audit --audit-level low
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -33,4 +37,3 @@ jobs:
         run: |
           ! git grep -nE "X-CMC_PRO_API_KEY['\"]?\s*[:=]\s*['\"][0-9a-f]{8}-" -- . ':!*.md' || (echo "possible CMC key committed" && exit 1)
           ! git grep -nE "(PRIVATE_KEY|MNEMONIC|SEED_PHRASE)\s*=\s*\S+" -- . ':!.env.example' ':!*.md' || (echo "possible secret committed" && exit 1)
-      - run: pnpm audit --prod --audit-level high || true
