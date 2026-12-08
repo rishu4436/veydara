@@ -13,6 +13,7 @@ import { IdentityBadge, CapabilityBadge } from "./badge";
 import { ProvenanceChip } from "./provenance";
 import { RiskClock } from "./risk-clock";
 import { AaveReservePanel, ChartPanel, IssuerGraphPanel, ResearchPanel } from "./analysis";
+import { MarketLens } from "./market-lens";
 import { I } from "./icons";
 
 type Unavail = { status: "unavailable"; code: string; reason: string };
@@ -26,12 +27,12 @@ export function AssetStage({ chain, address }: { chain: string; address: string 
   if (q.error) return <div className="card mx-auto max-w-3xl p-6 text-sm text-danger">{(q.error as Error).message}</div>;
   const a = q.data!;
   const v = a.registry;
-  const held = pf.data?.holdings.find((h) => h.chain === a.chain && h.address.toLowerCase() === a.address.toLowerCase());
+  const held = pf.data?.holdings.find((h) => h.chain === a.chain && (a.chain === "base" ? h.address.toLowerCase() === a.address.toLowerCase() : h.address === a.address));
   const symbol = v?.symbol ?? (a.onchain.status === "ok" ? a.onchain.symbol : a.identity.display.symbol);
   const quarantined = a.identity.status === "suspected-spam" || a.identity.status === "impersonation";
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-[1440px] space-y-6">
       <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">{v?.assetClass === "tokenized-equity" ? "Collateral Passport" : "Asset research"} · {a.chain}</p>
@@ -69,7 +70,7 @@ export function AssetStage({ chain, address }: { chain: string; address: string 
 
       {!quarantined && (
         <>
-          <PriceTriad a={a} />
+          <MarketLens a={a} symbol={symbol} sources={<PriceTriad a={a} />} chart={({ pro, boundary }) => <ChartPanel chain={a.chain} address={a.address} pro={pro} boundary={boundary} />} />
           <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
             <Passport a={a} />
             <div className="space-y-6">
@@ -82,7 +83,6 @@ export function AssetStage({ chain, address }: { chain: string; address: string 
               <Dex a={a} />
             </div>
           </div>
-          <ChartPanel chain={a.chain} address={a.address} />
           <ResearchPanel chain={a.chain} address={a.address} />
           {v?.underlying && v.assetClass === "tokenized-equity" && <IssuerGraphPanel underlying={v.underlying.symbol} thisCmcId={a.cmcListing.status === "ok" ? a.cmcListing.cmcId : (v.cmcId ?? null)} />}
         </>
@@ -119,24 +119,25 @@ function PriceTriad({ a }: { a: AssetIntel }) {
       ? { label: "Issuer token market price", sub: "CMC quote for this exact contract", value: a.cmcQuote.priceUsd, prov: a.cmcQuote.provenance }
       : { label: "Issuer token market price", sub: "CMC quote for this exact contract", value: null, unavailable: a.cmcQuote },
     a.rwa.status === "ok"
-      ? { label: "CMC aggregate tokenized price", sub: `All issuers of ${a.rwa.underlying} — not this token's price`, value: a.rwa.aggregatePriceUsd !== null ? String(a.rwa.aggregatePriceUsd) : null, prov: a.rwa.provenance }
+      ? { label: "CMC aggregate tokenized price", sub: `All issuers of ${a.rwa.underlying} — not this token's price`, value: a.rwa.aggregatePriceUsd !== null ? String(a.rwa.aggregatePriceUsd) : null, prov: { ...a.rwa.provenance, observedAt: a.rwa.aggregateLastUpdated } }
       : { label: "CMC aggregate tokenized price", sub: "All issuers combined — never a specific token's price", value: null, unavailable: a.rwa },
     a.aave.listed && a.aave.oracle.status === "ok"
       ? { label: "Protocol oracle (Aave V4)", sub: a.aave.oracle.description, value: a.aave.oracle.answer, prov: a.aave.oracle.provenance }
       : { label: "Protocol oracle", sub: a.aave.listed ? "Aave V4 MAG7 spoke feed" : "No lending-protocol oracle for this contract", value: null, unavailable: a.aave.listed && a.aave.oracle.status !== "ok" ? (a.aave.oracle as Unavail) : { status: "unavailable", code: "NOT_LISTED", reason: "Not listed in a verified lending market." } },
   ];
   return (
-    <section aria-label="Distinct price sources" className="grid gap-px overflow-hidden rounded-[14px] border border-line bg-line md:grid-cols-3">
+    <section aria-label="Distinct price sources" className="grid gap-px overflow-hidden rounded-[14px] border border-line bg-line">
       {cells.map((c) => (
-        <div key={c.label} className="bg-surface p-5">
+        <div key={c.label} className="bg-surface p-3">
           <p className="eyebrow">{c.label}</p>
-          <p className="num mt-2 font-display text-[30px] leading-none">{c.value ? fmtUsd(c.value) : "—"}</p>
+          <p className="num mt-2 font-display text-[23px] leading-none">{c.value ? fmtUsd(c.value) : "—"}</p>
           <p className="mt-2 text-[11.5px] text-faint">{c.sub}</p>
           <div className="mt-2">{c.prov ? <ProvenanceChip p={c.prov} /> : c.unavailable && <Unavailable u={c.unavailable} />}</div>
         </div>
       ))}
+      {a.registry?.assetClass === "tokenized-equity" && <div className="bg-surface p-3"><p className="eyebrow">Listed stock quote</p><p className="mt-1 text-xs text-faint">No verified underlying stock quote in this view.</p></div>}
       {a.priceDisagreement && (
-        <div className={`bg-surface p-4 text-[12px] md:col-span-3 ${a.priceDisagreement.flagged ? "text-amber" : "text-muted"}`}>
+        <div className={`bg-surface p-4 text-[12px] ${a.priceDisagreement.flagged ? "text-amber" : "text-muted"}`}>
           CMC market vs Aave oracle: <span className="num">{a.priceDisagreement.cmcVsOracleBps !== null ? `${(a.priceDisagreement.cmcVsOracleBps / 100).toFixed(2)}%` : "n/a"}</span>
           {a.priceDisagreement.flagged ? " — disagreement above 1% flagged. " : " — within 1%. "}
           {a.priceDisagreement.note}

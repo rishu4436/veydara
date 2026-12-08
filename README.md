@@ -91,3 +91,9 @@ Base (8453) — scan, identity, Aave V4 reserves/positions/oracle. Solana mainne
 VEYDARA is research software. It is not investment, legal or tax advice, does not recommend buying, selling or borrowing, and in this release cannot sign or send mainnet transactions (fork chain 31337 only). Tokenized securities are subject to issuer- and jurisdiction-specific eligibility rules that VEYDARA has not verified for you.
 
 MIT licensed.
+
+### Market Lens demo
+
+Open **Discover → NVDAc → Market Lens** without a wallet. Compare the exact-token CMC quote, CMC tokenized aggregate, and the Aave lending oracle before opening **Stress this position**. Guided and Pro use the same exact-contract DEX candles and volume; Pro opens EMA, support/resistance, and the candle table. Candles are sourced from CoinMarketCap `/v1/k-line/candles` through the existing app endpoint. No synthetic candles or missing stock quotes are substituted.
+
+In the stress test, enter an illustrative collateral amount and USD-equivalent debt, then adjust the proposed oracle drop. The scenario uses the pinned Aave V4 Spoke reserve price and collateral factor. The 1.00 boundary and optional chart marker are hypothetical and are not execution quotes or token price targets. If the marker is outside the chart scale, its numerical value and the simulation meter remain visible. No wallet or transaction is involved. For a short demonstration, move the scenario below 1.00, then reduce hypothetical debt and show what changes.

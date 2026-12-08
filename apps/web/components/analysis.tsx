@@ -49,36 +49,39 @@ type OhlcvOk = {
 };
 const lastOf = (a: (number | null)[]) => a[a.length - 1] ?? null;
 
-export function ChartPanel({ chain, address }: { chain: string; address: string }) {
-  const [interval, setIv] = useState<"1h" | "4h" | "1d" | "1w">("1d");
+export function ChartPanel({ chain, address, pro = false, boundary }: { chain: string; address: string; pro?: boolean; boundary?: number }) {
+  const [interval, setIv] = useState<"1h" | "4h" | "1d" | "1w">("1h");
   const [zonesOn, setZonesOn] = useState(true);
   const [emaOn, setEmaOn] = useState(true);
   const [table, setTable] = useState(false);
   const q = useQuery({ queryKey: ["ohlcv", chain, address, interval], queryFn: () => getJson<OhlcvOk | Unavail>(`/api/ohlcv?chain=${chain}&address=${encodeURIComponent(address)}&interval=${interval}&limit=200`), staleTime: 5 * 60_000 });
   const d = q.data;
   return (
-    <Panel title="Technical structure" badge={d?.status === "ok" ? <CapabilityBadge status="live-verified" title="Real CMC DEX candles" /> : d ? <CapabilityBadge status="unavailable" /> : undefined}>
+    <Panel title="Market history · DEX OHLCV" badge={d?.status === "ok" ? <CapabilityBadge status="live-verified" title="Real CMC DEX candles" /> : d ? <CapabilityBadge status="unavailable" /> : undefined}>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
         {(["1h", "4h", "1d", "1w"] as const).map((iv) => (
           <button key={iv} type="button" onClick={() => setIv(iv)} aria-pressed={interval === iv} className={`rounded-md border px-2 py-1 ${interval === iv ? "border-ice text-ice" : "border-line text-muted"}`}>{iv}</button>
         ))}
-        <label className="ml-2 flex items-center gap-1.5 text-muted"><input type="checkbox" checked={emaOn} onChange={(e) => setEmaOn(e.target.checked)} /> EMA 20/50</label>
+        {pro && <><label className="ml-2 flex items-center gap-1.5 text-muted"><input type="checkbox" checked={emaOn} onChange={(e) => setEmaOn(e.target.checked)} /> EMA 20/50</label>
         <label className="flex items-center gap-1.5 text-muted"><input type="checkbox" checked={zonesOn} onChange={(e) => setZonesOn(e.target.checked)} /> S/R zones</label>
         <label className="flex items-center gap-1.5 text-muted"><input type="checkbox" checked={table} onChange={(e) => setTable(e.target.checked)} /> Table</label>
+        </>}
         {d?.status === "ok" && <span className="ml-auto"><ProvenanceChip p={d.provenance} /></span>}
       </div>
       {q.isLoading && <div className="h-[360px] animate-pulse rounded-lg bg-raised" aria-label="Loading candles" />}
       {q.error && <p className="text-[12.5px] text-danger">{(q.error as Error).message}</p>}
       {d?.status === "unavailable" && <UnavailableLine u={d} extra="The indicator and zone engine never runs on invented candles." />}
-      {d?.status === "ok" && (
+      {d?.status === "ok" && !d.candles.length && <p className="text-muted">No closed candles were returned.</p>}
+      {d?.status === "ok" && d.candles.length > 0 && (
         <>
-          <PriceChart candles={d.candles} ema20={emaOn ? d.indicators.ema20 : []} ema50={emaOn ? d.indicators.ema50 : []} zones={d.zones.status === "ok" ? d.zones.zones : []} showZones={zonesOn} outlierIdx={d.outliers.map((o) => o.index)} />
+          <PriceChart candles={d.candles} ema20={pro && emaOn ? d.indicators.ema20 : []} ema50={pro && emaOn ? d.indicators.ema50 : []} zones={d.zones.status === "ok" ? d.zones.zones : []} showZones={pro && zonesOn} boundary={boundary} outlierIdx={d.outliers.map((o) => o.index)} />
           {d.outliers.length > 0 && (
             <p className="mt-2 text-[11px] text-amber">
               {d.outliers.length} extreme DEX wick{d.outliers.length > 1 ? "s" : ""} excluded from the y-axis scale (data unchanged, see Table): {d.outliers.map((o) => `${new Date(o.openTime).toISOString().slice(0, 10)} ${o.side} ${fmtUsd(String(o.price))}`).join(", ")}.
             </p>
           )}
-          <div className="mt-3 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-5">
+          {!pro && d.candles.length > 1 && <p className="mt-3 rounded-lg bg-raised p-3 text-sm">The last closed {interval} candle ended {fmtUsd(String(d.candles.at(-1)!.close))}. Exact-token DEX trades, not a stock exchange quote or a lending oracle.</p>}
+          {pro && <><div className="mt-3 grid grid-cols-2 gap-3 text-[12px] sm:grid-cols-5">
             <Stat k="Last close" v={fmtUsd(String(d.candles.at(-1)!.close))} />
             <Stat k="RSI 14" v={fmtNum(lastOf(d.indicators.rsi14), 1)} />
             <Stat k="MACD hist" v={fmtNum(lastOf(d.indicators.macd.histogram), 3)} />
@@ -97,7 +100,8 @@ export function ChartPanel({ chain, address }: { chain: string; address: string 
           ) : (
             <p className="mt-2 text-[11.5px] text-faint">Zones: {d.zones.reason}</p>
           )}
-          {table && (
+          </>}
+          {table && pro && (
             <div className="mt-3 max-h-64 overflow-auto rounded-md border border-line-soft">
               <table className="w-full text-[11.5px]">
                 <caption className="sr-only">Last 30 closed candles</caption>
