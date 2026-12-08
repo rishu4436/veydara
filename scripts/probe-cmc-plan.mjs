@@ -27,7 +27,8 @@ async function call(name, path, params = {}, keep = true) {
 const ki = await call("key-info", "/v1/key/info", {}, false);
 out.keyInfo = { plan: ki?.data?.plan ?? null, usageMonth: ki?.data?.usage?.current_month ?? null, notice: ki?.status?.notice ?? null };
 
-const map = await call("rwa-map", "/v5/real-world-assets/map", { limit: "5000" });
+// CMC now rejects limit > 100 on /map with 400 "Invalid parameter" — look the symbol up instead of paging the whole map.
+const map = await call("rwa-map", "/v5/real-world-assets/map", { symbol: "NVDA" });
 const nvda = map?.data?.rwa_assets?.find((a) => a.symbol === "NVDA");
 const rid = String(nvda?.rwa_id ?? 2);
 await call("rwa-info-nvda", "/v5/real-world-assets/info", { rwa_id: rid });
